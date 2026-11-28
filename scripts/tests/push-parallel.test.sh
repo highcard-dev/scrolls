@@ -34,6 +34,14 @@ reset_state() {
   mkdir -p "$tmp_dir/state"
 }
 
+peak_concurrency() {
+  awk '
+    $1 == "start" { active++; if (active > peak) peak = active }
+    $1 == "end"   { active-- }
+    END { print peak + 0 }
+  ' "$tmp_dir/state/events.log"
+}
+
 category_dry_run="$(
   SCROLL_PUSH_DRY_RUN=1 \
   SCROLL_PUSH_CATEGORIES=1 \
@@ -122,7 +130,7 @@ reset_state
   SCROLL_PUSH_ARTIFACTS=0 \
     bash "$push_script" >"$tmp_dir/default.out"
 )
-assert_equals "1" "$(<"$tmp_dir/state/max")" \
+assert_equals "1" "$(peak_concurrency)" \
   "the default must preserve serial push behavior"
 
 reset_state
@@ -160,7 +168,7 @@ FAKE_DRUID_SLEEP=0.02 \
 SCROLL_PUSH_JOBS=3 \
   bash "$push_script" >"$tmp_dir/parallel.out"
 
-maximum="$(<"$tmp_dir/state/max")"
+maximum="$(peak_concurrency)"
 ((maximum >= 2)) || fail "SCROLL_PUSH_JOBS=3 must actually overlap push jobs"
 ((maximum <= 3)) || fail "parallel pushes exceeded the configured job bound (max=$maximum)"
 
@@ -188,13 +196,13 @@ if DRUID_BIN="$fake_druid" \
 fi
 
 failure_starts="$(grep -c '^start artifact ' "$tmp_dir/state/events.log")"
-failure_ends="$(grep -c '^end artifact ' "$tmp_dir/state/events.log")"
 assert_equals "$expected_artifacts" "$failure_starts" \
   "a job failure must not abandon the remaining queued artifact pushes"
-assert_equals "$failure_starts" "$failure_ends" \
-  "push.sh must wait for every started job before returning a failure"
-assert_equals "0" "$(<"$tmp_dir/state/active")" \
-  "push.sh must not leave background push jobs running after failure"
+awk '
+  $1 == "start" { started[$4]++ }
+  $1 == "end"   { ended[$4]++; if (!started[$4] || ended[$4] > 1) exit 1 }
+  END { for (ref in started) if (started[ref] != 1 || ended[ref] != 1) exit 1 }
+' "$tmp_dir/state/events.log" || fail "each push must finish before push.sh returns a failure"
 
 reset_state
 DRUID_BIN="$fake_druid" \
