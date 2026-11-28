@@ -25,8 +25,8 @@ cargo fmt --manifest-path guest/Cargo.toml --check
 contract; update them together when changing the SDK contract. The builder supplies
 its absolute path through `DRUID_WIT_PATH` (which can explicitly select custom WIT).
 It compiles with Cargo, wraps the module with `wasm-tools component new`, and
-checks the Druid client export before replacing the paired artifacts.
-Output is `dist/app.wasm` and `dist/app.openui`; never publish only one file.
+checks the Druid client export before replacing the self-contained artifact.
+Output is only `dist/app.wasm`, with the UTF-8 view embedded in its `druid:openui/v1` custom section.
 Native tests exercise parsing, validation and lossless properties editing.
 Browser verification must also execute the compiled guest with host-tool fixtures
 and real file-service calls.
@@ -44,12 +44,12 @@ Run the staging tests and `../scripts/validate_ui_coverage.sh` before publicatio
 `public/` is a separate, minimal Rust guest and OpenUI welcome page. It makes no
 host-tool calls and contains no dashboard controls, configuration or private data.
 Minecraft staging declares `ui.public` with `buildcommand: build_ui_public`,
-`wasm: public/dist/app.wasm` and `openui: public/dist/app.openui` and packages its
+`wasm: public/dist/app.wasm` and packages its
 source, Cargo.lock, shared Rust builder/WIT and matching artifacts under `public/`.
 An explicitly declared public UI is preserved instead of replaced. Other game
 families do not receive this template.
 
-Initialization uploads this public pair alongside the private dashboard. The
+Initialization uploads this public artifact alongside the private dashboard. The
 deployment remains unlisted: its owner must explicitly use **Publish deployment**
 to create the Core catalog entry. Releasing a newer template does not rewrite
 existing deployments or their pinned public listings.

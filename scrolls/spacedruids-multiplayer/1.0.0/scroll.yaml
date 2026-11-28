@@ -46,8 +46,6 @@ ui:
   private:
     buildcommand: build_ui
     wasm: private/dist/app.wasm
-    openui: private/dist/app.openui
   public:
     buildcommand: build_ui
     wasm: public/dist/app.wasm
-    openui: public/dist/app.openui

@@ -81,8 +81,25 @@ if ! grep -Eq '^[[:space:]]*export druid:openui/client;' "$staging/component.wit
   exit 1
 fi
 if [ -n "$document" ]; then
-  cp -- "$document" "$staging/$name.openui"
-  mv -- "$staging/$name.openui" "$output/$name.openui"
+  # Validate UTF-8 and encode bytes as WAT escapes, including quotes/newlines.
+  iconv -f UTF-8 -t UTF-8 "$document" > "$staging/document.utf8"
+  LC_ALL=C grep -q '[^[:space:]]' "$staging/document.utf8" || {
+    echo "OpenUI document is empty" >&2; exit 1;
+  }
+  # Fresh component output must not already contain our document metadata.
+  wasm-tools objdump "$staging/$name.wasm" > "$staging/sections.txt"
+  if grep -Eq '^  custom "druid:openui/v1"[[:space:]]' "$staging/sections.txt"; then
+    echo "Duplicate embedded OpenUI document" >&2; exit 1
+  fi
+  {
+    printf '(component (@custom "druid:openui/v1" "'
+    od -An -v -tx1 "$staging/document.utf8" | awk '{for(i=1;i<=NF;i++) printf "\\%s", $i}'
+    printf '"))\n'
+  } > "$staging/document.wat"
+  wasm-tools parse "$staging/document.wat" -o "$staging/document.wasm"
+  # Append only the custom section, skipping the temporary component header.
+  tail -c +9 "$staging/document.wasm" >> "$staging/$name.wasm"
 fi
+wasm-tools validate "$staging/$name.wasm"
 mv -- "$staging/$name.wasm" "$output/$name.wasm"
 echo "Built $output/$name.wasm"
