@@ -50,20 +50,15 @@ export function startServer({ port = 8080, database = 'highscores.sqlite' } = {}
   return { server, arena, stop() { clearInterval(tick); clearInterval(leaderboard); for (const ws of sockets) { arena.leave(ws.data.id); ws.close(1001, 'Server stopping'); } server.stop(true); scores.close(); } };
 }
 
-// Wire this deployment's public endpoint into its paired documents, then use
-// Druid's existing upload operation. No Core listing is created or updated here.
-async function publishConfiguredUI(root: string) {
-  const endpoint = process.env.DRUID_PORT_HTTP_URL;
-  if (!endpoint) return;
-  const wsUrl = endpoint.replace(/^http/, 'ws') + '/ws';
-  const source = await Bun.file(`${root}/private/client/src/view.openui`).text();
-  const document = source.replace('$serverUrl = ""', `$serverUrl = ${JSON.stringify(wsUrl)}`);
-  for (const scope of ['private', 'public']) await Bun.write(`${root}/${scope}/dist/app.openui`, document);
+// Rebuild with the deployment endpoint before uploading the self-contained UI.
+// No Core listing is created or updated here. The shared build writes both scopes.
+async function publishConfiguredUI() {
+  if (!process.env.DRUID_PORT_HTTP_URL) return;
   const api = process.env.DRUID_API_URL;
   if (!api) return;
   for (const scope of ['private', 'public']) {
     const token = (await Bun.file(process.env.DRUID_TOKEN_FILE!).text()).trim();
-    const response = await fetch(`${api}/api/v1/ui/packages/${scope}/publish`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' });
+    const response = await fetch(`${api}/api/v1/ui/packages/${scope}/publish`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ with_build: scope === 'private' }) });
     if (!response.ok) throw Error(`UI ${scope} upload failed (${response.status})`);
   }
   console.log('Uploaded deployment-configured private/public UI; public listing remains owner-controlled.');
@@ -71,6 +66,6 @@ async function publishConfiguredUI(root: string) {
 if (import.meta.main) {
   const app = startServer({ port: Number(process.env.DRUID_PORT_HTTP ?? 8080), database: process.env.SCORES_DB ?? 'highscores.sqlite' });
   console.log(`Multiplayer arena listening on ${app.server.port}; SQLite high scores enabled.`);
-  publishConfiguredUI(process.cwd()).catch(error => console.error('UI configuration upload:', error.message));
+  publishConfiguredUI().catch(error => console.error('UI configuration upload:', error.message));
   for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => { app.stop(); process.exit(0); });
 }

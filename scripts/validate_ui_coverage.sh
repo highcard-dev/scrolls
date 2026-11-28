@@ -4,21 +4,20 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-test -s ui/dist/app.wasm
-test -s ui/dist/app.openui
-test -s ui-minecraft/dist/app.wasm
-test -s ui-minecraft/dist/app.openui
-test -s ui-minecraft/public/dist/app.wasm
-test -s ui-minecraft/public/dist/app.openui
-test -s scrolls/spacedruids/1.0.0/private/dist/app.wasm
-test -s scrolls/spacedruids/1.0.0/private/dist/app.openui
-test -s scrolls/spacedruids/1.0.0/public/dist/app.wasm
-test -s scrolls/spacedruids/1.0.0/public/dist/app.openui
+check_artifact() {
+  test -s "$1"
+  wasm-tools validate "$1"
+  test "$(wasm-tools objdump "$1" | grep -Ec '^  custom "druid:openui/v1"[[:space:]]')" -eq 1
+}
+
+check_artifact ui/dist/app.wasm
+check_artifact ui-minecraft/dist/app.wasm
+check_artifact ui-minecraft/public/dist/app.wasm
+check_artifact scrolls/spacedruids/1.0.0/private/dist/app.wasm
+check_artifact scrolls/spacedruids/1.0.0/public/dist/app.wasm
 cmp scrolls/spacedruids/1.0.0/private/dist/app.wasm scrolls/spacedruids/1.0.0/public/dist/app.wasm
-cmp scrolls/spacedruids/1.0.0/private/dist/app.openui scrolls/spacedruids/1.0.0/public/dist/app.openui
 for scope in private public; do
-  test -s "scrolls/spacedruids-multiplayer/1.0.0/$scope/dist/app.wasm"
-  test -s "scrolls/spacedruids-multiplayer/1.0.0/$scope/dist/app.openui"
+  check_artifact "scrolls/spacedruids-multiplayer/1.0.0/$scope/dist/app.wasm"
 done
 go test ./scripts/stage-scroll-ui
 

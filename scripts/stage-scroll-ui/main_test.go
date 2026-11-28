@@ -25,9 +25,7 @@ func TestStageAuthoredPreservesReleaseFilesWithoutCaches(t *testing.T) {
 		"private/client/wit/browser.wit":     []byte("package example:browser;"),
 		"private/client/audio/bank.pcm":      {0, 1, 255, 3},
 		"private/dist/app.wasm":              {0, 97, 115, 109},
-		"private/dist/app.openui":            []byte("root = Stack([])"),
 		"public/dist/app.wasm":               {0, 97, 115, 109, 1},
-		"public/dist/app.openui":             []byte("root = Card(null, [])"),
 		"data/server.ts":                     []byte("export {}"),
 		"data/assets/immutable-original.tar": {1, 2, 3},
 		"data/assets/retained.json":          []byte("[]"),
@@ -41,7 +39,10 @@ func TestStageAuthoredPreservesReleaseFilesWithoutCaches(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var caches []string
+	caches := []string{"private/client/.DS_Store"}
+	if err := os.WriteFile(filepath.Join(source, caches[0]), []byte("Finder"), 0644); err != nil {
+		t.Fatal(err)
+	}
 	for _, scope := range []string{"", "private/client", "public/project", "data/nested"} {
 		for _, cache := range []string{"target", ".git", "node_modules", "__pycache__"} {
 			path := filepath.Join(scope, cache, "nested", "cache.bin")
@@ -110,6 +111,11 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, dir := range []string{source, metadata, filepath.Join(uiSource, "wit")} {
+		if err := os.WriteFile(filepath.Join(dir, ".DS_Store"), []byte("Finder"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(uiSource, "dist", "stale.js"), []byte("stale\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +134,12 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 		t.Fatal("family presentation missing from release", err)
 	}
 
+	for _, dir := range []string{"", ".meta", "private/wit", "public/wit"} {
+		if _, err := os.Stat(filepath.Join(destination, dir, ".DS_Store")); !os.IsNotExist(err) {
+			t.Fatalf("Finder metadata in staged %q: %v", dir, err)
+		}
+	}
+
 	stagedYAML, err := os.ReadFile(filepath.Join(destination, "scroll.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +150,7 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	if !strings.Contains(string(stagedYAML), "wasm: public/dist/app.wasm") {
 		t.Fatal("Minecraft release is missing its default public declaration")
 	}
-	for _, name := range []string{"dist/app.wasm", "dist/app.openui", "guest/Cargo.toml", "build.sh", "wit/client.wit"} {
+	for _, name := range []string{"dist/app.wasm", "guest/Cargo.toml", "build.sh", "wit/client.wit"} {
 		if _, err := os.Stat(filepath.Join(destination, "public", name)); err != nil {
 			t.Fatal("default public project is incomplete", err)
 		}
@@ -154,7 +166,7 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	commands := stagedScroll["commands"].(map[string]any)
 	for _, scope := range []string{"private", "public"} {
 		declaration := ui[scope].(map[string]any)
-		if declaration["openui"] != scope+"/dist/app.openui" || declaration["buildcommand"] != "build_ui_"+scope {
+		if declaration["wasm"] != scope+"/dist/app.wasm" || declaration["buildcommand"] != "build_ui_"+scope {
 			t.Fatalf("incomplete declaration: %#v", declaration)
 		}
 		command := commands[declaration["buildcommand"].(string)].(map[string]any)
@@ -184,9 +196,6 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 		t.Fatalf("runtime-relative manifest path = %q, want server.properties", got.Files[0].Path)
 	}
 	if _, err := os.Stat(filepath.Join(destination, "private", "dist", "app.wasm")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "dist", "app.openui")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(destination, "private", "src", "app.ts")); err != nil {
@@ -220,14 +229,12 @@ func TestStagePreservesDeclaredPublicUI(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(source, "public", "custom"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	content := "name: fixture\ndesc: fixture\nversion: 1.0.0\napp_version: 1.20.4\ncommands: {}\nchunks:\n  - name: data\n    path: data\nui:\n  public:\n    wasm: public/custom/view.wasm\n    openui: public/custom/layout.openui\n"
+	content := "name: fixture\ndesc: fixture\nversion: 1.0.0\napp_version: 1.20.4\ncommands: {}\nchunks:\n  - name: data\n    path: data\nui:\n  public:\n    wasm: public/custom/view.wasm\n"
 	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"view.wasm", "layout.openui"} {
-		if err := os.WriteFile(filepath.Join(source, "public", "custom", name), []byte("public fixture"), 0644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(filepath.Join(source, "public", "custom", "view.wasm"), []byte("public fixture"), 0644); err != nil {
+		t.Fatal(err)
 	}
 	_, bundle := writeTestUISource(t)
 	destination := filepath.Join(root, "staged")
@@ -241,35 +248,29 @@ func TestStagePreservesDeclaredPublicUI(t *testing.T) {
 	if !strings.Contains(string(data), "public/custom/view.wasm") || !strings.Contains(string(data), "public-ui") {
 		t.Fatal("public declaration/chunk lost")
 	}
-	for _, name := range []string{"view.wasm", "layout.openui"} {
-		data, err := os.ReadFile(filepath.Join(destination, "public", "custom", name))
-		if err != nil || string(data) != "public fixture" {
-			t.Fatal(err)
-		}
+	artifact, err := os.ReadFile(filepath.Join(destination, "public", "custom", "view.wasm"))
+	if err != nil || string(artifact) != "public fixture" {
+		t.Fatalf("custom public artifact changed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(destination, "public", "dist", "app.wasm")); !os.IsNotExist(err) {
 		t.Fatal("custom public UI was supplemented with the default")
 	}
 }
 
-func TestStageRequiresBothDefaultPublicArtifacts(t *testing.T) {
-	for _, missing := range []string{"app.wasm", "app.openui"} {
-		t.Run(missing, func(t *testing.T) {
-			uiSource, bundle := writeTestUISource(t)
-			if err := os.Remove(filepath.Join(uiSource, "public", "dist", missing)); err != nil {
-				t.Fatal(err)
-			}
-			source := filepath.Join(t.TempDir(), "minecraft", "fixture")
-			if err := os.MkdirAll(source, 0755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: fixture\ncommands: {}\n"), 0644); err != nil {
-				t.Fatal(err)
-			}
-			if err := stage(source, filepath.Join(t.TempDir(), "staged"), bundle); err == nil {
-				t.Fatal("staged an incomplete default public UI")
-			}
-		})
+func TestStageRequiresDefaultPublicArtifact(t *testing.T) {
+	uiSource, bundle := writeTestUISource(t)
+	if err := os.Remove(filepath.Join(uiSource, "public", "dist", "app.wasm")); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(t.TempDir(), "minecraft", "fixture")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: fixture\ncommands: {}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := stage(source, filepath.Join(t.TempDir(), "staged"), bundle); err == nil {
+		t.Fatal("staged an incomplete default public UI")
 	}
 }
 
@@ -299,7 +300,7 @@ func TestStageRustProjectWithoutNpm(t *testing.T) {
 	if err := stage(source, destination, bundle); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"build.sh", "guest/Cargo.toml", "guest/Cargo.lock", "wit/client.wit", "dist/app.wasm", "dist/app.openui"} {
+	for _, name := range []string{"build.sh", "guest/Cargo.toml", "guest/Cargo.lock", "wit/client.wit", "dist/app.wasm"} {
 		if _, err := os.Stat(filepath.Join(destination, "private", name)); err != nil {
 			t.Fatal(err)
 		}
@@ -633,13 +634,10 @@ func writeTestUISource(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	bundle := filepath.Join(uiSource, "dist", "app.wasm")
-	if err := os.WriteFile(filepath.Join(uiSource, "dist", "app.openui"), []byte("root = Text(\"Test\")\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(bundle, []byte("wasm"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"build.sh", "wit/client.wit", "public/dist/app.wasm", "public/dist/app.openui", "public/guest/Cargo.toml"} {
+	for _, name := range []string{"build.sh", "wit/client.wit", "public/dist/app.wasm", "public/guest/Cargo.toml"} {
 		file := filepath.Join(uiSource, name)
 		if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 			t.Fatal(err)

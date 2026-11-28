@@ -336,10 +336,16 @@ func stageAuthored(source, destination string) error {
 	}
 	return cp.Copy(source, destination, cp.Options{Skip: func(_ os.FileInfo, src, _ string) (bool, error) {
 		switch filepath.Base(src) {
-		case "target", ".git", "node_modules", "__pycache__":
+		case "target", ".git", "node_modules", "__pycache__", ".DS_Store":
 			return true, nil
 		}
 		return false, nil
+	}})
+}
+
+func copyReleaseFiles(source, destination string) error {
+	return cp.Copy(source, destination, cp.Options{Skip: func(info os.FileInfo, _, _ string) (bool, error) {
+		return info.Name() == ".DS_Store", nil
 	}})
 }
 
@@ -350,7 +356,7 @@ func stage(source, destination, bundle string) error {
 	if _, err := os.Stat(filepath.Join(source, "scroll.yaml")); err != nil {
 		return fmt.Errorf("source scroll.yaml: %w", err)
 	}
-	if err := cp.Copy(source, destination); err != nil {
+	if err := copyReleaseFiles(source, destination); err != nil {
 		return fmt.Errorf("copy Scroll: %w", err)
 	}
 	// Version directories inherit family presentation. Keep it inside the staged
@@ -359,7 +365,7 @@ func stage(source, destination, bundle string) error {
 		for parent := filepath.Dir(source); parent != "." && parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
 			metadata := filepath.Join(parent, ".meta")
 			if info, err := os.Stat(metadata); err == nil && info.IsDir() {
-				if err := cp.Copy(metadata, filepath.Join(destination, ".meta")); err != nil {
+				if err := copyReleaseFiles(metadata, filepath.Join(destination, ".meta")); err != nil {
 					return fmt.Errorf("copy presentation: %w", err)
 				}
 				break
@@ -434,7 +440,7 @@ func stage(source, destination, bundle string) error {
 			return fmt.Errorf("stage default public UI: %w", err)
 		}
 		for _, shared := range []string{"build.sh", "wit"} {
-			if err := cp.Copy(filepath.Join(uiSource, shared), filepath.Join(publicDir, shared)); err != nil {
+			if err := copyReleaseFiles(filepath.Join(uiSource, shared), filepath.Join(publicDir, shared)); err != nil {
 				return fmt.Errorf("copy public UI build support: %w", err)
 			}
 		}
@@ -467,7 +473,7 @@ func declareUIBuild(commands map[string]any, scope, source string) map[string]an
 		"mounts":  []any{map[string]any{"path": "/app/resources/deployment", "sub_path": "."}},
 		"command": []string{"sh", "-ec", recipe},
 	}}}
-	return map[string]any{"buildcommand": name, "wasm": scope + "/dist/app.wasm", "openui": scope + "/dist/app.openui"}
+	return map[string]any{"buildcommand": name, "wasm": scope + "/dist/app.wasm"}
 }
 
 func stageUIProject(uiSource, destination, bundle string) error {
@@ -478,17 +484,14 @@ func stageUIProject(uiSource, destination, bundle string) error {
 		}
 		topLevel := strings.Split(filepath.ToSlash(relative), "/")[0]
 		path := filepath.ToSlash(relative)
-		return topLevel == "dist" || topLevel == "node_modules" || topLevel == "public" || path == "guest/target" || strings.HasPrefix(path, "guest/target/"), nil
+		return filepath.Base(src) == ".DS_Store" || topLevel == "dist" || topLevel == "node_modules" || topLevel == "public" || path == "guest/target" || strings.HasPrefix(path, "guest/target/"), nil
 	}}); err != nil {
 		return fmt.Errorf("copy UI source: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Join(destination, "dist"), 0755); err != nil {
 		return err
 	}
-	if err := copyFile(bundle, filepath.Join(destination, "dist", "app.wasm")); err != nil {
-		return err
-	}
-	return copyFile(strings.TrimSuffix(bundle, ".wasm")+".openui", filepath.Join(destination, "dist", "app.openui"))
+	return copyFile(bundle, filepath.Join(destination, "dist", "app.wasm"))
 }
 
 func ensureChunk(scroll map[string]any, name string, path string) error {

@@ -8,7 +8,7 @@ Build with Cargo (`wasm32-unknown-unknown`) and wasm-tools 1.262.0:
 sh build.sh
 ```
 
-The build emits paired WASM/OpenUI artifacts into `private/dist` and `public/dist`. The `build_ui` Druid command rebuilds both from the deployment's `private/game/` source. Artifact upload is separate from explicitly listing the public page in Core.
+The build embeds the OpenUI view in `app.wasm` and copies the component into `private/dist` and `public/dist`. The `build_ui` Druid command rebuilds both from the deployment's `private/game/` source. Artifact upload is separate from explicitly listing the public page in Core.
 
 `wit/` contains the canonical Druid UI client, state, host, Canvas, keyboard, animation and audio contracts used by this example. Browser API support must be enabled in the consuming Druid UI host.
 

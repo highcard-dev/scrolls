@@ -10,8 +10,8 @@
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
-    "@druid-ui/build": "4.0.0-rc.1",
-    "@druid-ui/client": "4.0.0-rc.1",
+    "@druid-ui/build": "4.0.0-rc.3",
+    "@druid-ui/client": "4.0.0-rc.3",
     "typescript": "~5.8.3",
     "vitest": "^4.1.10"
   }
