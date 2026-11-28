@@ -14,7 +14,7 @@ mkdir -p "$tmp_dir/bin"
 cp "$repo_root/scripts/tests/fixtures/fake-stage-go.sh" "$tmp_dir/bin/go"
 chmod +x "$tmp_dir/bin/go"
 export PATH="$tmp_dir/bin:$PATH"
-export DRUID_CLI_VERSION=v0.1.281
+export DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-test-runtime}"
 unset DRUID_SCROLL_RUNTIME_IMAGE DRUID_SCROLL_STEAMCMD_IMAGE
 
 fail() {
@@ -55,7 +55,7 @@ artifact_dry_run="$(
   fail "release pushes must update the existing repositories and tags"
 [[ "$artifact_dry_run" == *"artifacts.druid.gg/druid-team/scroll-minecraft-forge:26.3 ./scrolls/minecraft/forge/26.3"* ]] || \
   fail "release pushes must include the new Forge 26.3 Scroll"
-[[ "$artifact_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:v0.1.281"* ]] || \
+[[ "$artifact_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}"* ]] || \
   fail "release pushes must preserve runtime image references"
 [[ "$category_dry_run" == *"artifacts.druid.gg/druid-team/scroll-minecraft-spigot"* ]] || \
   fail "category metadata must retain the configured registry namespace"
@@ -90,9 +90,9 @@ preview_dry_run="$(
 )"
 [[ "$preview_dry_run" == *"artifacts.druid.gg/druid-team-experimental/scroll-minecraft-spigot:1.17-pr123"* ]] || \
   fail "preview pushes must use the preview namespace and tag suffix"
-[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:v0.1.281"* ]] || \
+[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}"* ]] || \
   fail "preview pushes must leave runtime images in the release namespace"
-[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:v0.1.281-steamcmd"* ]] || \
+[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}-steamcmd"* ]] || \
   fail "preview pushes must preserve the SteamCMD runtime image"
 
 serial_dry_run="$(SCROLL_PUSH_DRY_RUN=1 SCROLL_PUSH_JOBS=1 bash "$push_script")"
