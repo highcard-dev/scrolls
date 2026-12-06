@@ -15,8 +15,10 @@ if [[ -z $plan ]]; then
   plan=$(curl -fsSG --max-time 30 "${DRUID_PLATFORM_URL:?}/scrolls/v1/plans" --data-urlencode "artifact=$artifact" |
     jq -er 'min_by(.price).slug | select(type == "string" and length > 0)')
 fi
-: "${PREBUILD_REPOSITORY:?set the authorized OCI candidate repository}"
-candidate="$PREBUILD_REPOSITORY:$target-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+owner=$(printf 'Authorization: Bearer %s\n' "${DRUID_API_KEY:?}" |
+  curl -fsS --max-time 30 --header @- "${DRUID_PLATFORM_URL:?}/auth/v2/get-session" |
+  jq -er '.user.id | strings | select(test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"))')
+candidate="artifacts.druid.gg/$owner/backup:$target-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 deployment=$(druid platform summon "$artifact" --plan "$plan" --idle)
 [[ -n $deployment ]] || exit 1
 cleanup() {

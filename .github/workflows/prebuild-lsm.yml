@@ -45,7 +45,6 @@ jobs:
       DRUID_PLATFORM_URL: ${{ vars.DRUID_PLATFORM_URL }}
       DRUID_OPERATOR_URL: ${{ vars.DRUID_OPERATOR_URL }}
       PREBUILD_PLAN: ${{ vars.PREBUILD_PLAN }}
-      PREBUILD_REPOSITORY: ${{ vars.PREBUILD_REPOSITORY }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Druid CLI v1.1.0
@@ -70,5 +69,5 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           PREBUILD_VERIFY_RESTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_restore }}
-          DRUID_API_KEY: ${{ inputs.verify_restore && secrets.DRUID_PREBUILD_API_KEY || '' }}
+          DRUID_API_KEY: ${{ secrets.DRUID_PREBUILD_API_KEY }}
         run: bash scripts/prebuild/prebuild.sh "$TARGET"
