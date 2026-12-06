@@ -9,10 +9,15 @@ case "$target" in
   *) echo "Unknown prebuild target: $target" >&2; exit 1 ;;
 esac
 
-: "${PREBUILD_PLAN:?set the hosted deployment plan}"
+artifact="artifacts.druid.gg/druid-team/$source"
+plan=${PREBUILD_PLAN:-}
+if [[ -z $plan ]]; then
+  plan=$(curl -fsSG --max-time 30 "${DRUID_PLATFORM_URL:?}/scrolls/v1/plans" --data-urlencode "artifact=$artifact" |
+    jq -er 'min_by(.price).slug | select(type == "string" and length > 0)')
+fi
 : "${PREBUILD_REPOSITORY:?set the authorized OCI candidate repository}"
 candidate="$PREBUILD_REPOSITORY:$target-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
-deployment=$(druid platform summon "artifacts.druid.gg/druid-team/$source" --plan "$PREBUILD_PLAN" --idle)
+deployment=$(druid platform summon "$artifact" --plan "$plan" --idle)
 [[ -n $deployment ]] || exit 1
 cleanup() {
   status=$?
