@@ -14,6 +14,14 @@ var steamTargets = []string{
 	"pzserver", "rust-oxide", "rust-vanilla", "sdtdserver", "untserver",
 }
 
+func prebuiltRef(target string) string {
+	repository, tag := "scroll-lgsm", target
+	if strings.HasPrefix(target, "rust-") {
+		repository, tag = "scroll-"+target, "latest"
+	}
+	return "artifacts.druid.gg/druid-team/" + repository + ":" + tag + "-prebuild"
+}
+
 func selectSpecs(raw string) ([]string, error) {
 	if raw == "" || raw == "all-steam" {
 		return steamTargets, nil
@@ -21,9 +29,12 @@ func selectSpecs(raw string) ([]string, error) {
 	var selected []string
 	for _, token := range strings.Split(raw, ",") {
 		name := strings.TrimSpace(token)
+		if name == "" {
+			continue
+		}
 		found := false
 		for _, target := range steamTargets {
-			if name == target || name == strings.TrimSuffix(target, "server") {
+			if name == target || name == strings.TrimSuffix(target, "server") || name == prebuiltRef(target) {
 				selected = append(selected, target)
 				found = true
 				break
