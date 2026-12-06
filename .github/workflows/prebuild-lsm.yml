@@ -6,6 +6,10 @@ on:
         description: "one scroll, comma-separated scrolls, or all-steam"
         required: false
         default: "all-steam"
+      verify_restore:
+        description: Restore the completed backup on the disposable deployment before deleting it
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 * * *"
 jobs:
@@ -65,4 +69,6 @@ jobs:
       - name: Install and back up Scroll
         env:
           TARGET: ${{ matrix.target }}
+          PREBUILD_VERIFY_RESTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_restore }}
+          DRUID_API_KEY: ${{ inputs.verify_restore && secrets.DRUID_PREBUILD_API_KEY || '' }}
         run: bash scripts/prebuild/prebuild.sh "$TARGET"

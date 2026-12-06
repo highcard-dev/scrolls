@@ -32,6 +32,9 @@ for ((attempt=1; attempt<=60; attempt++)); do
 done
 druid run "$deployment" install --wait
 artifact=$(druid backup "$deployment" "$candidate")
+if [[ ${PREBUILD_VERIFY_RESTORE:-false} == true ]]; then
+  bash "$(dirname "$0")/verify-restore.sh" "$deployment" "$artifact"
+fi
 printf 'Prebuilt %s as %s\n' "$target" "$artifact"
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
   printf '* `%s` → `%s`\n' "$target" "$artifact" >> "$GITHUB_STEP_SUMMARY"
