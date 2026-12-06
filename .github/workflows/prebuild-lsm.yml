@@ -44,11 +44,16 @@ jobs:
       PREBUILD_REPOSITORY: ${{ vars.PREBUILD_REPOSITORY }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.24.x"
-      - name: Install hosted Druid CLI
-        run: go install github.com/highcard-dev/druid-cli/cmd/druid@0ee19f27521b3bd45c644a02dc0950e599452b1e
+      - name: Install Druid CLI v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/druid-bin"
+          cd "$RUNNER_TEMP/druid-bin"
+          gh release download v1.1.0 --repo highcard-dev/druid-cli --pattern druid
+          echo 'f7c60ef673883dc2172cc32ba97036d3e3cefde19545362a6683416796e3b478  druid' | sha256sum -c -
+          chmod +x druid
+          echo "$PWD" >> "$GITHUB_PATH"
       - name: Sign in
         env:
           DRUID_API_KEY: ${{ secrets.DRUID_PREBUILD_API_KEY }}
