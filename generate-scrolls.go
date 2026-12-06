@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+	"unicode"
 
 	cp "github.com/otiai10/copy"
 
@@ -19,9 +20,20 @@ type TemplateVars struct {
 	Artifact           string
 	Version            string
 	VersionEscaped     string
+	ColdstarterImage   string
+	SteamImage         string
 	Artifacts          map[string]string
 	ArtifactsUnescaped map[string]string
 	Vars               map[string]string
+	Ports              []PortSpec
+	ChunksYaml         string
+}
+
+type PortSpec struct {
+	Name        string
+	Port        string
+	Protocol    string
+	Description string
 }
 
 func main() {
@@ -68,11 +80,34 @@ func main() {
 		"split": func(sep, s string) []string {
 			return strings.Split(s, sep)
 		},
+		"upper": strings.ToUpper,
+		"env": func(value string) string {
+			var out strings.Builder
+			for i, r := range value {
+				if i > 0 && unicode.IsUpper(r) {
+					out.WriteByte('_')
+				}
+				if r == '-' || r == ' ' {
+					out.WriteByte('_')
+					continue
+				}
+				out.WriteRune(unicode.ToUpper(r))
+			}
+			return out.String()
+		},
 	}
 	scollYamltemplate, err := template.New(filepath.Base(scrollYamlTemplate)).Funcs(funcMap).ParseFiles(scrollYamlTemplate)
 	// Capture any error
 	if err != nil {
 		log.Fatalln(err)
+	}
+	coldstarterImage := os.Getenv("DRUID_COLDSTARTER_IMAGE")
+	if coldstarterImage == "" {
+		coldstarterImage = "artifacts.druid.gg/druid-team/druid:v0.1.256"
+	}
+	steamImage := os.Getenv("DRUID_STEAM_RUNTIME_IMAGE")
+	if steamImage == "" {
+		steamImage = "artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd"
 	}
 
 	//iterate through artifacts and generate scroll.yaml files
@@ -82,12 +117,23 @@ func main() {
 		templateVars.Artifact = artifact
 		templateVars.Version = version
 		templateVars.VersionEscaped = strings.Replace(version, ".", "-", -1)
+		templateVars.ColdstarterImage = coldstarterImage
+		templateVars.SteamImage = steamImage
 		templateVars.Artifacts = GetArtifactsAbove(version, artifacts, true)
 		templateVars.ArtifactsUnescaped = GetArtifactsAbove(version, artifacts, false)
 		if varsBytes != nil && vars[version] == nil {
 			log.Println("No vars found for version " + version + " in vars.json file. Please add vars for this version.")
 		} else {
 			templateVars.Vars = vars[version]
+		}
+		templateVars.Ports = ParsePorts(templateVars.Vars["port"])
+
+		chunksYaml, err := ioutil.ReadFile(filepath.Join(buildPath, "versions", version, "chunks.yaml"))
+		if err == nil {
+			templateVars.ChunksYaml = string(chunksYaml)
+		} else if !os.IsNotExist(err) {
+			log.Println("read chunks.yaml: ", err)
+			return
 		}
 
 		//create scroll dir
@@ -105,8 +151,7 @@ func main() {
 		// Print out the template to std
 		scollYamltemplate.Execute(outputFile, templateVars)
 
-		cp.Copy(buildPath+"/init-files", dir+"/init-files")
-		cp.Copy(buildPath+"/init-files-template", dir+"/init-files-template")
+		cp.Copy(buildPath+"/data", dir+"/data")
 		cp.Copy(buildPath+"/packet_handler", dir+"/packet_handler")
 
 		cp.Copy(buildPath+"/update", dir+"/update")
@@ -116,6 +161,9 @@ func main() {
 		cp.Copy(buildPath+"/versions/"+version, dir, cp.Options{
 			OnDirExists: func(src, dest string) cp.DirExistsAction {
 				return cp.Merge
+			},
+			Skip: func(info os.FileInfo, src, dest string) (bool, error) {
+				return info.Name() == "chunks.yaml", nil
 			},
 		})
 
@@ -160,6 +208,57 @@ func main() {
 
 	}
 
+}
+
+func ParsePorts(spec string) []PortSpec {
+	var ports []PortSpec
+	for _, part := range strings.Split(spec, ";") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		name := part
+		value := ""
+		if strings.Contains(part, "=") {
+			pieces := strings.SplitN(part, "=", 2)
+			name = strings.TrimSpace(pieces[0])
+			value = strings.TrimSpace(pieces[1])
+		}
+		if name == "" {
+			continue
+		}
+		port := value
+		protocol := "tcp"
+		if strings.Contains(value, "/") {
+			pieces := strings.SplitN(value, "/", 2)
+			port = strings.TrimSpace(pieces[0])
+			protocol = strings.TrimSpace(pieces[1])
+		}
+		if protocol == "" {
+			protocol = "tcp"
+		}
+		if port == "0" {
+			port = ""
+		}
+		ports = append(ports, PortSpec{
+			Name:        name,
+			Port:        port,
+			Protocol:    protocol,
+			Description: PortDescription(name),
+		})
+	}
+	return ports
+}
+
+func PortDescription(name string) string {
+	switch name {
+	case "query":
+		return "Steam Query Port. Use this to connect via the Steam client."
+	case "main":
+		return "Main game port. Use this port inside of your game client to connect to the server. Depending on the game you might need the query port to connect."
+	default:
+		return ""
+	}
 }
 
 func RenderScrollSwitch(dir string, filename string, filecontent string, artifact string, version string) {

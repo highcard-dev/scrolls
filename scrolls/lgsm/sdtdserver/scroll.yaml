@@ -4,161 +4,145 @@ version: 0.0.2
 app_version: sdtdserver
 keepAlivePPM: 5
 ports:
-  - name: query
-    protocol: udp
-    description: Steam Query Port. Use this to connect via the Steam client.
-    start_delay: 0
-    finish_after_command: install
-    sleep_handler: packet_handler/query.lua
-    vars:
-      - name: GameName
-        value: "7 Days To Die"
-      - name: GameSteamFolder
-        value: 7DTD
-      - name: GameSteamId
-        value: "0"
-      - name: MapName
-        value: server idle
-      - name: ServerListName
-        value: "Druid.gg Server (idle) - join to start"
-      - name: SteamAppId
-        value: "251570"
-  - name: main
-    description: Main game port. Use this port inside of your game client to connect to the server. Depending on the game you might need the query port to connect.
-    protocol: udp
-    start_delay: 0
-    finish_after_command: install
-    sleep_handler: generic
-    check_activity: true
-init: "console"
+- name: query
+  protocol: udp
+  port: 26900
+  description: Steam Query Port. Use this to connect via the Steam client.
+- name: main
+  protocol: udp
+  port: 26900
+  description: Main game port. Use this port inside of your game client to connect to the server. Depending on the game you might need the query port to connect.
+- name: main2
+  protocol: udp
+  port: 26902
+- name: maintcp
+  protocol: tcp
+  port: 26900
 commands:
   console:
-    needs: [start]
-    run: restart
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
+    needs:
+    - start
+    run: persistent
     procedures:
-      - mode: stdin
-        wait: 5
-        data:
-          - 'console.1'
-          - "\r"
-      - mode: exec-tty
-        data:
-          - ./sdtdserver
-          - console
+    - id: coldstart
+      image: artifacts.druid.gg/druid-team/druid:v0.1.256
+      expectedPorts:
+      - name: main
+        keepAliveTraffic: 6mb/30m
+      mounts:
+      - path: "/runtime"
+        sub_path: "."
+      working_dir: "/runtime"
+      env:
+        DRUID_ROOT: "/runtime"
+        DRUID_PORT_MAIN_COLDSTARTER: "packet_handler/query.lua"
+        DRUID_COLDSTARTER_VAR_GAME_NAME: "7 Days To Die"
+        DRUID_COLDSTARTER_VAR_GAME_STEAM_FOLDER: "7DTD"
+        DRUID_COLDSTARTER_VAR_GAME_STEAM_ID: "0"
+        DRUID_COLDSTARTER_VAR_MAP_NAME: "server idle"
+        DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: "Druid.gg Server (idle) - join to start"
+        DRUID_COLDSTARTER_VAR_START_ON_UNKNOWN_PACKET: "yes"
+        DRUID_COLDSTARTER_VAR_STEAM_APP_ID: "251570"
+      command:
+      - druid-coldstarter
+    - id: start
+      image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      expectedPorts:
+      - name: main
+        keepAliveTraffic: 6mb/30m
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      tty: true
+      command:
+      - sh
+      - -lc
+      - ./sdtdserver start && exec ./sdtdserver console
   start:
-    needs: [install]
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
+    needs:
+    - install
     procedures:
-      - mode: exec
-        ignore_failure: true
-        data:
-          - ./sdtdserver
-          - update
-      - mode: exec
-        data:
-          - ./sdtdserver
-          - start
+    - ignore_failure: true
+      image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - stdbuf
+      - -oL
+      - ./sdtdserver
+      - update
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./sdtdserver
+      - start
   stop:
+    run: always
     procedures:
-      - mode: exec
-        data:
-          - ./sdtdserver
-          - stop
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./sdtdserver
+      - stop
   restart:
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
     procedures:
-      - mode: exec
-        data:
-          - echo
-          - "Restarting server..."
-      - mode: exec
-        data:
-          - ./sdtdserver
-          - restart
-      - mode: command
-        data: console
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - echo
+      - Restarting server...
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./sdtdserver
+      - restart
   install:
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
     run: once
     procedures:
-      - mode: exec
-        data:
-          - echo
-          - "Installing LGSM..."
-      - mode: exec
-        data:
-          - sh
-          - install-lgsm.sh
-      - mode: exec
-        data:
-          - ./linuxgsm.sh
-          - sdtdserver
-      - mode: exec
-        data:
-          - ./sdtdserver
-          - auto-install
-cronjobs:
-  - name: Restart every 6 hours
-    schedule: "0 */6 * * *"
-    command: restart
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - echo
+      - Installing LGSM...
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - sh
+      - install-lgsm.sh
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./linuxgsm.sh
+      - sdtdserver
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - sh
+      - patch-lgsm-permissions.sh
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - stdbuf
+      - -oL
+      - ./sdtdserver
+      - auto-install
+serve: console

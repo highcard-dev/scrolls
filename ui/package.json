@@ -1,0 +1,18 @@
+{
+  "name": "@druid-scrolls/config-admin-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "druid-ui-build src/app.ts dist --name=app --document=src/view.openui",
+    "dev": "npm run build -- --watch",
+    "test": "vitest run src/config-editor",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@druid-ui/build": "4.0.0-rc.3",
+    "@druid-ui/client": "4.0.0-rc.3",
+    "typescript": "~5.8.3",
+    "vitest": "^4.1.10"
+  }
+}

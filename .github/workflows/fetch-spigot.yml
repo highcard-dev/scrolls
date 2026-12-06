@@ -1,76 +1,80 @@
 name: Fetch Spigot
-
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 2 * * *"
-
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   build-spigot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         version:
-          - { java-version: "16", spigot-version: "1.17" }
-          - { java-version: "16", spigot-version: "1.17.1" }
-          - { java-version: "17", spigot-version: "1.18" }
-          - { java-version: "17", spigot-version: "1.18.1" }
-          - { java-version: "17", spigot-version: "1.18.2" }
-          - { java-version: "17", spigot-version: "1.19" }
-          - { java-version: "17", spigot-version: "1.19.1" }
-          - { java-version: "17", spigot-version: "1.19.2" }
-          - { java-version: "17", spigot-version: "1.19.3" }
-          - { java-version: "17", spigot-version: "1.19.4" }
-          - { java-version: "17", spigot-version: "1.20.1" }
-          - { java-version: "17", spigot-version: "1.20.2" }
-          - { java-version: "17", spigot-version: "1.20.4" }
-          - { java-version: "21", spigot-version: "1.20.6" }
-          - { java-version: "21", spigot-version: "1.21.1" }
-          - { java-version: "21", spigot-version: "1.21.3" }
-          - { java-version: "21", spigot-version: "1.21.4" }
-          - { java-version: "21", spigot-version: "1.21.5" }
-          - { java-version: "21", spigot-version: "1.21.6" }
-          - { java-version: "21", spigot-version: "1.21.7" }
-          - { java-version: "21", spigot-version: "1.21.8" }
-    
+          [
+            { java-version: "16", spigot-version: "1.17" },
+            { java-version: "16", spigot-version: "1.17.1" },
+            { java-version: "17", spigot-version: "1.18" },
+            { java-version: "17", spigot-version: "1.18.1" },
+            { java-version: "17", spigot-version: "1.18.2" },
+            { java-version: "17", spigot-version: "1.19" },
+            { java-version: "17", spigot-version: "1.19.1" },
+            { java-version: "17", spigot-version: "1.19.2" },
+            { java-version: "17", spigot-version: "1.19.3" },
+            { java-version: "17", spigot-version: "1.19.4" },
+            { java-version: "17", spigot-version: "1.20.1" },
+            { java-version: "17", spigot-version: "1.20.2" },
+            { java-version: "17", spigot-version: "1.20.4" },
+            { java-version: "21", spigot-version: "1.20.6" },
+            { java-version: "21", spigot-version: "1.21.1" },
+            { java-version: "21", spigot-version: "1.21.3" },
+            { java-version: "21", spigot-version: "1.21.4" },
+            { java-version: "21", spigot-version: "1.21.5" },
+            { java-version: "21", spigot-version: "1.21.6" },
+            { java-version: "21", spigot-version: "1.21.8" },
+            { java-version: "21", spigot-version: "1.21.9" },
+            { java-version: "21", spigot-version: "1.21.10" },
+            { java-version: "21", spigot-version: "1.21.11" },
+            { java-version: "25", spigot-version: "26.1" },
+            { java-version: "25", spigot-version: "26.1.1" },
+            { java-version: "25", spigot-version: "26.1.2" },
+            { java-version: "25", spigot-version: "26.2" },
+          ]
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: "^1.21"
-
-      - name: Setup Java ${{ matrix.version.java-version }}
-        uses: actions/setup-java@v4  # Updated from v3
+      - uses: actions/setup-java@v3
         with:
-          distribution: "microsoft"
+          distribution: "microsoft" # See 'Supported distributions' for available options
           java-version: "${{ matrix.version.java-version }}"
-
-      - name: Download BuildTools
+      - run: wget https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
+      - name: Build Spigot with BuildTools
+        id: build_spigot
+        continue-on-error: true
+        run: java -jar BuildTools.jar --rev ${{ matrix.version.spigot-version }}
+      - name: Stage verified Spigot jar
+        id: stage_jar
+        if: always()
+        shell: bash
         run: |
-          wget --timeout=60 --tries=3 \
-            https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
-
-      - name: Build Spigot ${{ matrix.version.spigot-version }}
-        run: |
-          set -e
-          java -jar BuildTools.jar --rev ${{ matrix.version.spigot-version }}
+          set -euo pipefail
+          version="${{ matrix.version.spigot-version }}"
+          jar="spigot-${version}.jar"
+          if [[ ! -f "${jar}" ]]; then
+            echo "::warning::BuildTools did not produce ${jar}; skipping unsupported revision."
+            ls -la spigot-*.jar || true
+            echo "artifact=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           mkdir -p spigot
-          mv spigot-*.jar spigot/spigot-${{ matrix.version.spigot-version }}.jar
-          ls -la spigot/
-
-      - name: Upload to S3
-        uses: jakejarvis/s3-sync-action@master
-        with:
-          args: --follow-symlinks --delete
+          mv "${jar}" "spigot/${jar}"
+          echo "artifact=true" >> "$GITHUB_OUTPUT"
+      - uses: jakejarvis/s3-sync-action@master
+        continue-on-error: true
+        if: steps.stage_jar.outputs.artifact == 'true'
         env:
           AWS_S3_BUCKET: ${{ secrets.PRESIGN_BUCKET_NAME }}
           AWS_ACCESS_KEY_ID: ${{ secrets.PRESIGN_ACCESS_KEY }}

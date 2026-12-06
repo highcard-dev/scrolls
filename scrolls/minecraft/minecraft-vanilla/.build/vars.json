@@ -1,11 +1,11 @@
 {
   "1.17": {
     "jarUrl": "https://launcher.mojang.com/v1/objects/0a269b5f2c5b93b1712d0f5dc43b6182b9ab254e/server.jar",
-    "jdkVersion": "16"
+    "jdkVersion": "17"
   },
   "1.17.1": {
     "jarUrl": "https://launcher.mojang.com/v1/objects/a16d67e5807f57fc4e550299cf20226194497dc2/server.jar",
-    "jdkVersion": "16"
+    "jdkVersion": "17"
   },
   "1.18": {
     "jarUrl": "https://launcher.mojang.com/v1/objects/3cf24a8694aca6267883b17d934efacc5e44440d/server.jar",
@@ -82,5 +82,41 @@
   "1.21.7": {
     "jarUrl": "https://piston-data.mojang.com/v1/objects/05e4b48fbc01f0385adb74bcff9751d34552486c/server.jar",
     "jdkVersion": "21"
+  },
+  "1.21.8": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/6bce4ef400e4efaa63a13d5e6f6b500be969ef81/server.jar",
+    "jdkVersion": "21"
+  },
+  "1.21.9": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/11e54c2081420a4d49db3007e66c80a22579ff2a/server.jar",
+    "jdkVersion": "21"
+  },
+  "1.21.10": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/95495a7f485eedd84ce928cef5e223b757d2f764/server.jar",
+    "jdkVersion": "21"
+  },
+  "1.21.11": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar",
+    "jdkVersion": "21"
+  },
+  "26.1": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/3872a7f07a1a595e651aef8b058dfc2bb3772f46/server.jar",
+    "jdkVersion": "25"
+  },
+  "26.1.1": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/49c8195703ad0ba4f0a4efbccfd85a4a8ca57431/server.jar",
+    "jdkVersion": "25"
+  },
+  "26.1.2": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/97ccd4c0ed3f81bbb7bfacddd1090b0c56f9bc51/server.jar",
+    "jdkVersion": "25"
+  },
+  "26.2": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/823e2250d24b3ddac457a60c92a6a941943fcd6a/server.jar",
+    "jdkVersion": "25"
+  },
+  "26.3": {
+    "jarUrl": "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar",
+    "jdkVersion": "25"
   }
 }

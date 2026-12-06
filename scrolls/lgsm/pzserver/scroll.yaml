@@ -3,157 +3,176 @@ desc: pzserver
 version: 0.0.2
 app_version: pzserver
 keepAlivePPM: 5
+chunks:
+  - name: configure-pzserver
+    path: configure-pzserver.sh
+  - name: install-lgsm
+    path: install-lgsm.sh
+  - name: lgsm
+    path: lgsm
+  - name: linuxgsm
+    path: linuxgsm.sh
+  - name: log
+    path: log
+  - name: patch-lgsm-permissions
+    path: patch-lgsm-permissions.sh
+  - name: pzserver
+    path: pzserver
+  - name: serverfiles
+    path: serverfiles
+    chunks:
+      - name: media
+        path: media
+      - name: steamapps
+        path: steamapps
+      - name: zombie
+        path: zombie
+
 ports:
-  - name: main
-    protocol: udp
-    description: Steam Query Port. Use this to connect via the Steam client.
-    start_delay: 0
-    finish_after_command: install
-    sleep_handler: packet_handler/query.lua
-    vars:
-      - name: GameName
-        value: "Project Zomboid"
-      - name: GameSteamFolder
-        value: zomboid
-      - name: GameSteamId
-        value: "0"
-      - name: MapName
-        value: server idle
-      - name: ServerListName
-        value: "Druid.gg Server (idle) - join to start"
-      - name: StartOnUnknownPacket
-        value: "yes"
-      - name: SteamAppId
-        value: "108600"
-init: "console"
+- name: main
+  protocol: udp
+  port: 16261
+  description: Main game port. Use this port inside of your game client to connect to the server. Depending on the game you might need the query port to connect.
+- name: main2
+  protocol: udp
+  port: 16262
+- name: maintcp
+  protocol: tcp
+  port: 16261
 commands:
   console:
-    needs: [start]
-    run: restart
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
+    needs:
+    - start
+    run: persistent
     procedures:
-      - mode: stdin
-        wait: 5
-        data:
-          - 'console.1'
-          - "\r"
-      - mode: exec-tty
-        data:
-          - ./pzserver
-          - console
+    - id: coldstart
+      image: artifacts.druid.gg/druid-team/druid:v0.1.256
+      expectedPorts:
+      - name: main
+        keepAliveTraffic: 6mb/30m
+      - name: main2
+        keepAliveTraffic: 6mb/30m
+      - name: maintcp
+      mounts:
+      - path: "/runtime"
+        sub_path: "."
+      working_dir: "/runtime"
+      env:
+        DRUID_ROOT: "/runtime"
+        DRUID_PORT_MAIN_COLDSTARTER: "packet_handler/query.lua"
+        DRUID_COLDSTARTER_VAR_GAME_NAME: "Project Zomboid"
+        DRUID_COLDSTARTER_VAR_GAME_STEAM_FOLDER: "zomboid"
+        DRUID_COLDSTARTER_VAR_GAME_STEAM_ID: "0"
+        DRUID_COLDSTARTER_VAR_MAP_NAME: "server idle"
+        DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: "Druid.gg Server (idle) - join to start"
+        DRUID_COLDSTARTER_VAR_START_ON_UNKNOWN_PACKET: "yes"
+        DRUID_COLDSTARTER_VAR_STEAM_APP_ID: "108600"
+        DRUID_PORT_MAIN2_COLDSTARTER: "generic"
+        DRUID_PORT_MAINTCP_COLDSTARTER: "generic"
+      command:
+      - druid-coldstarter
+    - id: start
+      image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      expectedPorts:
+      - name: main
+        keepAliveTraffic: 6mb/30m
+      - name: main2
+        keepAliveTraffic: 6mb/30m
+      - name: maintcp
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      tty: true
+      command:
+      - sh
+      - -lc
+      - sh configure-pzserver.sh && ./pzserver start && exec ./pzserver console
   start:
-    needs: [install]
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
+    needs:
+    - install
     procedures:
-      - mode: exec
-        ignore_failure: true
-        data:
-          - ./pzserver
-          - update
-      - mode: exec
-        data:
-          - ./pzserver
-          - start
+    - ignore_failure: true
+      image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - stdbuf
+      - -oL
+      - ./pzserver
+      - update
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - sh
+      - -lc
+      - sh configure-pzserver.sh && ./pzserver start
   stop:
+    run: always
     procedures:
-      - mode: exec
-        data:
-          - ./pzserver
-          - stop
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./pzserver
+      - stop
   restart:
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
     procedures:
-      - mode: exec
-        data:
-          - echo
-          - "Restarting server..."
-      - mode: exec
-        data:
-          - ./pzserver
-          - restart
-      - mode: command
-        data: console
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - echo
+      - Restarting server...
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./pzserver
+      - restart
   install:
-    dependencies:
-      - bc
-      - binutils
-      - bzip2
-      - cpio
-      - file
-      - jq
-      - pkgsi686Linux.gcc
-      - netcat
-      - pigz
-      - python3
-      - tmux
-      - unzip
-      - util-linux
-      - moreutils
-      - iproute2
     run: once
     procedures:
-      - mode: exec
-        data:
-          - echo
-          - "Installing LGSM..."
-      - mode: exec
-        data:
-          - sh
-          - install-lgsm.sh
-      - mode: exec
-        data:
-          - ./linuxgsm.sh
-          - pzserver
-      - mode: exec
-        data:
-          - ./pzserver
-          - auto-install
-cronjobs:
-  - name: Restart every 6 hours
-    schedule: "0 */6 * * *"
-    command: restart
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - echo
+      - Installing LGSM...
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - sh
+      - install-lgsm.sh
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - ./linuxgsm.sh
+      - pzserver
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - sh
+      - patch-lgsm-permissions.sh
+    - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
+      mounts:
+      - path: "/server"
+      working_dir: "/server"
+      command:
+      - stdbuf
+      - -oL
+      - ./pzserver
+      - auto-install
+serve: console
