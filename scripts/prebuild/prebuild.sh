@@ -1,18 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-targets="${1:-all-steam}"
+target=${1:?expected one prebuild target}
+case "$target" in
+  rust-oxide|rust-vanilla) source="scroll-$target:latest" ;;
+  pwserver|arkserver|untserver|sdtdserver|gmodserver|cs2server|pzserver|csgoserver)
+    source="scroll-lgsm:$target" ;;
+  *) echo "Unknown prebuild target: $target" >&2; exit 1 ;;
+esac
 
-: "${SCROLL_REGISTRY_HOST:?SCROLL_REGISTRY_HOST is required}"
-: "${SCROLL_REGISTRY_USER:?SCROLL_REGISTRY_USER is required}"
-: "${SCROLL_REGISTRY_PASSWORD:?SCROLL_REGISTRY_PASSWORD is required}"
-
-export DRUID_RUNTIME_IMAGE="${DRUID_RUNTIME_IMAGE:-artifacts.druid.gg/druid-team/druid:v0.1.256}"
-export DRUID_STEAM_RUNTIME_IMAGE="${DRUID_STEAM_RUNTIME_IMAGE:-artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd}"
-export PREBUILD_DOCKER_PLATFORM="${PREBUILD_DOCKER_PLATFORM:-linux/amd64}"
-
-echo "Targets: ${targets}"
-echo "Runtime image: ${DRUID_RUNTIME_IMAGE}"
-echo "Steam runtime image: ${DRUID_STEAM_RUNTIME_IMAGE}"
-
-go run ./scripts/prebuild --targets "${targets}"
+: "${PREBUILD_PLAN:?set the hosted deployment plan}"
+: "${PREBUILD_REPOSITORY:?set the authorized OCI candidate repository}"
+candidate="$PREBUILD_REPOSITORY:$target-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+deployment=$(druid platform summon "artifacts.druid.gg/druid-team/$source" --plan "$PREBUILD_PLAN" --idle)
+[[ -n $deployment ]] || exit 1
+cleanup() {
+  status=$?
+  druid platform delete "$deployment" --purge || exit 1
+  exit "$status"
+}
+trap cleanup EXIT
+for ((attempt=1; attempt<=60; attempt++)); do
+  if druid health "$deployment" >/dev/null; then break; fi
+  if ((attempt == 60)); then echo "Deployment $deployment did not become ready" >&2; exit 1; fi
+  sleep 5
+done
+druid run "$deployment" install --wait
+artifact=$(druid backup "$deployment" "$candidate")
+printf 'Prebuilt %s as %s\n' "$target" "$artifact"
+if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+  printf '* `%s` → `%s`\n' "$target" "$artifact" >> "$GITHUB_STEP_SUMMARY"
+fi
