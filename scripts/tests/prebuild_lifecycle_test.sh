@@ -3,7 +3,7 @@ set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-export PATH="$tmp:$PATH" DRUID_PLATFORM_URL=https://platform.example GITHUB_RUN_ID=42 GITHUB_RUN_ATTEMPT=1
+export PATH="$tmp:$PATH" DRUID_API_KEY=fixture DRUID_PLATFORM_URL=https://platform.example GITHUB_RUN_ID=42 GITHUB_RUN_ATTEMPT=1
 export EVENTS="$tmp/events" SRC_DIGEST="sha256:$(printf '%064d' 1)" CAND_DIGEST="sha256:$(printf '%064d' 2)"
 export REPO=artifacts.druid.gg/druid-team/scroll-lgsm
 cat > "$tmp/druid" <<'FAKE'
@@ -45,6 +45,18 @@ FAKE
 cat > "$tmp/curl" <<'FAKE'
 #!/usr/bin/env bash
 set -eu
+if [[ "${*: -1}" == "$DRUID_PLATFORM_URL/engine/api/v1/deployment/"* ]]; then
+  read -r header
+  [[ "$header" == "Authorization: Bearer fixture" ]]
+  id=${!#}; id=${id##*/}
+  echo "check delete $id" >> "$EVENTS"
+  if [[ "$SCENARIO" == stuck-finalizer || $(grep -c "^check delete $id$" "$EVENTS") -eq 1 ]]; then
+    echo 200
+  else
+    echo 404
+  fi
+  exit 0
+fi
 [[ "$*" == *"$DRUID_PLATFORM_URL/scrolls/v1/plans"* ]]
 case "${*: -1}" in
   "artifact=$REPO@$SRC_DIGEST") echo '[{"slug":"plan-10","price":25000}]' ;;
@@ -55,7 +67,7 @@ FAKE
 printf '#!/bin/sh\nexit 0\n' > "$tmp/ruby"
 cp "$tmp/ruby" "$tmp/sleep"
 chmod +x "$tmp/druid" "$tmp/python3" "$tmp/ruby" "$tmp/sleep" "$tmp/curl"
-for SCENARIO in success larger-plan small-plan install-error verify-error; do
+for SCENARIO in success larger-plan small-plan stuck-finalizer install-error verify-error; do
   export SCENARIO
   : > "$EVENTS"
   unset PREBUILD_PLAN
@@ -68,16 +80,24 @@ for SCENARIO in success larger-plan small-plan install-error verify-error; do
   fi
   grep -qx "platform summon $REPO@$SRC_DIGEST --plan plan-10 --idle" "$EVENTS"
   grep -qx 'platform delete installer --purge' "$EVENTS"
+  if [[ "$SCENARIO" == stuck-finalizer ]]; then
+    [[ $status -ne 0 && $(grep -c '^check delete installer$' "$EVENTS") -eq 30 ]]
+    ! grep -q "^platform summon $REPO@$CAND_DIGEST " "$EVENTS" || exit 1
+    ! grep -q '^promote' "$EVENTS" || exit 1
+    continue
+  fi
+  [[ $(grep -c '^check delete installer$' "$EVENTS") -eq 2 ]]
   if [[ "$SCENARIO" == install-error ]]; then
     [[ $status -ne 0 ]] && ! grep -E '^(publish|promote|release verifier)' "$EVENTS" || exit 1
     continue
   fi
   grep -qx "publish $REPO:cs2server-prebuild-42-1" "$EVENTS"
-  delete_line=$(grep -n '^platform delete installer' "$EVENTS" | cut -d: -f1)
+  delete_line=$(grep -n '^check delete installer$' "$EVENTS" | tail -1 | cut -d: -f1)
   summon_line=$(grep -n "^platform summon $REPO@$CAND_DIGEST " "$EVENTS" | cut -d: -f1)
   [[ $delete_line -lt $summon_line ]]
   [[ $(grep -c '^release verifier$' "$EVENTS") -eq 2 ]]
   grep -qx 'platform delete verifier --purge' "$EVENTS"
+  [[ $(grep -c '^check delete verifier$' "$EVENTS") -eq 2 ]]
   grep -qx "platform summon $REPO@$CAND_DIGEST --plan ${PREBUILD_PLAN:-plan-5} --idle" "$EVENTS"
   if [[ "$SCENARIO" == success || "$SCENARIO" == larger-plan ]]; then
     [[ $status -eq 0 ]]

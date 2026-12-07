@@ -16,10 +16,22 @@ source "$scripts/images.env"
 stage=$(mktemp -d)
 deployment=
 remove_deployment() {
-  if [[ -n "$deployment" ]]; then
-    druid platform delete "$deployment" --purge || return 1
-    deployment=
-  fi
+  [[ -n "$deployment" ]] || return 0
+  local id=$deployment code attempt
+  druid platform delete "$id" --purge || return 1
+  deployment=
+  # Engine accepts deletion before the Operator finishes its finalizer.
+  for ((attempt=0; attempt<30; attempt++)); do
+    code=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H @- \
+      "${DRUID_PLATFORM_URL%/}/engine/api/v1/deployment/$id" <<<"Authorization: Bearer ${DRUID_API_KEY:?}") || code=000
+    case "$code" in
+      404) return 0 ;;
+      200|429|5??|000) sleep 5 ;;
+      *) echo "Cannot confirm deletion of $id (HTTP $code)" >&2; return 1 ;;
+    esac
+  done
+  echo "Timed out waiting for deployment $id to be deleted" >&2
+  return 1
 }
 cleanup() {
   status=$?
