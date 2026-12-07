@@ -46,14 +46,14 @@ jobs:
       PREBUILD_PLAN: ${{ vars.PREBUILD_PLAN }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install Druid CLI v1.2.0
+      - name: Install Druid CLI v1.3.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/druid-bin"
           cd "$RUNNER_TEMP/druid-bin"
-          gh release download v1.2.0 --repo highcard-dev/druid-cli --pattern druid
-          echo 'dbf3090b74913a71158d16664123397c612dad9f8681e1c37fa9b759bbffc0ab  druid' | sha256sum -c -
+          gh release download v1.3.0 --repo highcard-dev/druid-cli --pattern druid
+          echo 'f0e72d3324b6ea722508ea3dfb4f85effbe35ad3e6a8352724d642027ebcb3eb  druid' | sha256sum -c -
           chmod +x druid
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Sign in
