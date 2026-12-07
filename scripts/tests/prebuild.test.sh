@@ -8,7 +8,13 @@ cleanup() {
   rm -r -- "$tmp"
 }
 trap cleanup EXIT
-docker run -d --name prebuild-registry -p 127.0.0.1:5500:5000 registry:2 >/dev/null
+cat > "$tmp/zot.json" <<'JSON'
+{"storage":{"rootDirectory":"/var/lib/registry"},"http":{"address":"0.0.0.0","port":"5000","compat":["docker2s2"]}}
+JSON
+docker run -d --name prebuild-registry -p 127.0.0.1:5500:5000 \
+  -v "$tmp/zot.json:/etc/zot/config.json:ro" \
+  ghcr.io/project-zot/zot:v2.1.23@sha256:9d3de83ac2099e6f4843045b4c9b65b7e8baf40f92d28f54906dee9d4d390fd7 >/dev/null
+curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:5500/v2/ >/dev/null
 container=$(docker create "$PREBUILD_CLI_IMAGE")
 docker cp "$container:/usr/local/bin/druid" "$tmp/druid"
 docker rm "$container" >/dev/null
