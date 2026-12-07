@@ -14,31 +14,44 @@ candidate="$destination-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 scripts=$(cd "$(dirname "$0")" && pwd)
 source "$scripts/images.env"
 stage=$(mktemp -d)
-deployments=()
+deployment=
+remove_deployment() {
+  if [[ -n "$deployment" ]]; then
+    druid platform delete "$deployment" --purge || return 1
+    deployment=
+  fi
+}
 cleanup() {
   status=$?
-  for deployment in "${deployments[@]}"; do
-    druid platform delete "$deployment" --purge || status=1
-  done
+  remove_deployment || status=1
   rm -r -- "$stage"
   exit "$status"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 summon() {
-  local ref=$1 plan=${PREBUILD_PLAN:-}
+  local ref=$1 plan=${PREBUILD_PLAN:-} digest=${1##*@} id
+  if [[ "${ref%@*}" != "${artifact%:*}" || ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "Expected the immutable digest of the published Scroll" >&2
+    return 1
+  fi
   if [[ -z $plan ]]; then
     plan=$(curl -fsSG --max-time 40 "${DRUID_PLATFORM_URL:?}/scrolls/v1/plans" --data-urlencode "artifact=$ref" |
       jq -er 'min_by(.price).slug | strings | select(length > 0)')
   fi
-  deployment=$(druid platform summon "$ref" --plan "$plan" --idle)
-  [[ $deployment =~ ^[a-zA-Z0-9-]+$ ]] || return 1
-  deployments+=("$deployment")
-  for ((i=0; i<120; i++)); do
-    if druid health "$deployment" >/dev/null 2>&1; then return 0; fi
-    sleep 5
+  id=$(druid platform summon "$ref" --plan "$plan" --idle)
+  [[ $id =~ ^[a-zA-Z0-9-]+$ ]] || return 1
+  deployment=$id
+  # Large Steam bundles can take time to materialize on a fresh volume.
+  for ((i=0; i<360; i++)); do
+    if druid release "$deployment" 2>/dev/null | jq -e --arg digest "$digest" '.digest == $digest' >/dev/null; then
+      return 0
+    fi
+    sleep 10
   done
-  echo "Deployment $deployment did not become ready" >&2
+  echo "Deployment $deployment did not install $ref" >&2
   return 1
 }
 
@@ -58,7 +71,8 @@ while true; do
   if jq -e '.install.verify_installed.status == "done"' <<< "$queue" >/dev/null; then break; fi
   sleep 10
 done
-release=$(python3 "$scripts/publish.py" "$deployment" "$candidate" "${PREBUILD_FILE_IMAGE:?}")
+release=$(python3 "$scripts/publish.py" "$deployment" "$candidate")
+remove_deployment
 summon "$release"
 druid run "$deployment" install --wait
 python3 "$scripts/promote.py" "$release" "$destination"

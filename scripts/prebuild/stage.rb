@@ -41,7 +41,7 @@ scroll.fetch('commands').each_value do |cmd|
 end
 
 # The install and release use the same mounted layout. The publisher has a
-# separate volume for metadata, temporary layers, and its short-lived grant.
+# separate volume for release metadata and temporary layers.
 data = File.join(root, 'data')
 workspace = File.join(data, 'workspace')
 File.rename(data, File.join(root, 'server-data'))
@@ -50,9 +50,10 @@ File.rename(File.join(root, 'server-data'), File.join(workspace, 'data'))
 workspace_dirs.each { |name| FileUtils.cp_r(File.join(root, name), workspace) }
 release = File.join(data, 'publisher', 'release')
 FileUtils.mkdir_p(release)
-control = File.join(data, 'publisher', 'control')
-FileUtils.mkdir_p(control)
-File.chmod(0o777, control) # Only the publisher and its owner-authenticated file service mount it.
+# The released publisher image runs as an unprivileged user.
+scratch = File.join(data, 'publisher', 'tmp')
+FileUtils.mkdir_p(scratch)
+File.chmod(0o1777, scratch)
 %w[.meta private public packet_handler].each do |name|
   source = File.join(root, name)
   FileUtils.cp_r(source, release) if File.exist?(source)
@@ -69,7 +70,7 @@ release_scroll['commands']['install'] = {'run' => 'once', 'procedures' => [{
 File.write(File.join(release, 'scroll.yaml'), YAML.dump(release_scroll))
 File.write(File.join(release, 'annotations.json'), JSON.generate(annotations.merge('gg.druid.scroll.minDisk' => release_size)))
 FileUtils.mkdir_p(File.join(release, 'data', 'workspace'))
-scroll['volumes']['publisher'] = {'size' => "#{size}Gi", 'chunks' => %w[release control].map { |name| {'name' => name, 'path' => name} }}
+scroll['volumes']['publisher'] = {'size' => "#{size}Gi", 'chunks' => %w[release tmp].map { |name| {'name' => name, 'path' => name} }}
 push = ['druid', 'push', destination, '/publish']
 push << '-m' if File.directory?(File.join(release, '.meta'))
 scroll['commands']['publish_prebuild'] = {'run' => 'once', 'procedures' => [{
@@ -79,8 +80,8 @@ scroll['commands']['publish_prebuild'] = {'run' => 'once', 'procedures' => [{
     {'volume' => 'publisher', 'sub_path' => 'release', 'path' => '/publish'},
     {'volume' => 'workspace', 'path' => '/publish/data/workspace', 'read_only' => true}
   ],
-  'env' => {'DRUID_REGISTRY_TOKEN_FILE' => '/work/control/grant.json', 'TMPDIR' => '/work/control/tmp'},
-  'command' => ['sh', '-ec', 'mkdir -p "$TMPDIR"; "$@" > /work/control/result.tmp; mv /work/control/result.tmp /work/control/result', 'push', *push]
+  'env' => {'DRUID_REGISTRY_TOKEN_FILE' => '/run/druid/registry/grant.json', 'TMPDIR' => '/work/tmp'},
+  'command' => push
 }]}
 # Steam may install links to host-only paths. Remove them from the disposable
 # workspace before archiving. The installed-data check also runs on re-summon.
