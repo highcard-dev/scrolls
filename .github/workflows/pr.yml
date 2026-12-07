@@ -10,3 +10,10 @@ jobs:
     secrets: inherit
     with:
       release: false
+  prebuild-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify installed-volume publication and file-service authentication
+        run: bash scripts/tests/prebuild.test.sh

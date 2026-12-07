@@ -6,10 +6,6 @@ on:
         description: "one scroll, comma-separated scrolls, or all-steam"
         required: false
         default: "all-steam"
-      verify_restore:
-        description: Restore the completed backup on the disposable deployment before deleting it
-        type: boolean
-        default: false
   schedule:
     - cron: "0 3 * * *"
 jobs:
@@ -47,14 +43,14 @@ jobs:
       PREBUILD_PLAN: ${{ vars.PREBUILD_PLAN }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install Druid CLI v1.1.0
+      - name: Install Druid CLI v1.2.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/druid-bin"
           cd "$RUNNER_TEMP/druid-bin"
-          gh release download v1.1.0 --repo highcard-dev/druid-cli --pattern druid
-          echo 'f7c60ef673883dc2172cc32ba97036d3e3cefde19545362a6683416796e3b478  druid' | sha256sum -c -
+          gh release download v1.2.0 --repo highcard-dev/druid-cli --pattern druid
+          echo 'dbf3090b74913a71158d16664123397c612dad9f8681e1c37fa9b759bbffc0ab  druid' | sha256sum -c -
           chmod +x druid
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Sign in
@@ -65,9 +61,8 @@ jobs:
           echo "DRUID_CREDENTIAL_FILE=$DRUID_CREDENTIAL_FILE" >> "$GITHUB_ENV"
           : "${DRUID_PLATFORM_URL:?}" "${DRUID_OPERATOR_URL:?}" "${DRUID_API_KEY:?}"
           printf '%s' "$DRUID_API_KEY" | druid login --api-key-stdin
-      - name: Install and back up Scroll
+      - name: Install, publish and verify Scroll
         env:
           TARGET: ${{ matrix.target }}
-          PREBUILD_VERIFY_RESTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_restore }}
           DRUID_API_KEY: ${{ secrets.DRUID_PREBUILD_API_KEY }}
         run: bash scripts/prebuild/prebuild.sh "$TARGET"
