@@ -24,7 +24,7 @@ registry=localhost:5500/team/game
 export DRUID_REGISTRY_PLAIN_HTTP=true
 cp -R scrolls/lgsm/cs2server "$tmp/source"
 echo '{"gg.druid.scroll.image":"debian:bookworm-slim","gg.druid.scroll.category":"cs2"}' > "$tmp/source/annotations.json"
-ruby scripts/prebuild/stage.rb "$tmp/source" cs2server "$registry:cs2server-prebuild" "$PREBUILD_CLI_IMAGE"
+ruby scripts/prebuild/stage.rb "$tmp/source" cs2server "$registry:cs2server-prebuild-42-1" "$PREBUILD_CLI_IMAGE"
 jq -e '."gg.druid.scroll.minDisk" == "190Gi"' "$tmp/source/annotations.json" >/dev/null
 jq -e '."gg.druid.scroll.minDisk" == "95Gi"' "$tmp/source/data/publisher/release/annotations.json" >/dev/null
 ruby -ryaml -e 'abort unless ARGV.all? { |scroll| YAML.load_file(scroll).dig("volumes", "workspace", "size") == "95Gi" }' \
@@ -47,7 +47,8 @@ docker run --rm --network host --entrypoint "${args[0]}" -e DRUID_REGISTRY_PLAIN
   -e DRUID_REGISTRY_HOST=localhost:5500 -e DRUID_REGISTRY_TOKEN_FILE="$grant_path" -v "$tmp/grant.json:$grant_path:ro" \
   -v "$publisher:/work" -v "$publisher/release:/publish" -v "$workspace:/publish/data/workspace:ro" \
   "$PREBUILD_CLI_IMAGE" "${args[@]:1}" > "$tmp/published"
-"$tmp/druid" pull "$(cat "$tmp/published")" "$tmp/verified"
+candidate=$(cat "$tmp/published")
+"$tmp/druid" pull "$candidate" "$tmp/verified"
 cmp "$workspace/data/cs2server" "$tmp/verified/data/workspace/data/cs2server"
 cmp "$tmp/source/.meta/en-US.md" "$tmp/verified/.meta/en-US.md"
 test ! -e "$tmp/verified/data/publisher"
@@ -58,3 +59,25 @@ test ! -e "$tmp/verified/data/publisher/control/grant.json"
 command=$(ruby -ryaml -rjson -e 'puts YAML.load_file(ARGV.first).dig("commands","install","procedures",0,"command").to_json' "$tmp/verified/scroll.yaml")
 mapfile -t args < <(jq -r '.[]' <<< "$command")
 docker run --rm --entrypoint "${args[0]}" -v "$tmp/verified/data/workspace/data:/server:ro" "$PREBUILD_CLI_IMAGE" "${args[@]:1}"
+# Exercise promotion against Zot. The fixture uses anonymous HTTP on loopback.
+manifest_url=http://localhost:5500/v2/team/game/manifests/cs2server-prebuild
+[[ $(curl -sS -o /dev/null -w '%{http_code}' "$manifest_url") == 404 ]]
+python3 - "$candidate" "$registry:cs2server-prebuild" <<'PROMOTE'
+import runpy
+import sys
+from unittest.mock import patch
+
+sys.path.insert(0, "scripts/prebuild")
+import registry
+
+manifest_url = registry.manifest_url
+def loopback(repo, reference):
+    assert repo == "localhost:5500/team/game"
+    return manifest_url(repo, reference).replace("https://", "http://", 1)
+
+with (patch.object(registry, "manifest_url", side_effect=loopback),
+      patch.object(registry, "registry_grant", return_value={"token": "fixture"})):
+    runpy.run_path("scripts/prebuild/promote.py", run_name="__main__")
+PROMOTE
+curl -fsSI -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+  "$manifest_url" | tr -d '\r' | grep -iqx "Docker-Content-Digest: ${candidate##*@}"
