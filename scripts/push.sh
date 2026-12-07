@@ -76,7 +76,15 @@ login_if_configured() {
     return 0
   fi
   if [[ -n "$SCROLL_REGISTRY_USER" && -n "$SCROLL_REGISTRY_PASSWORD" ]]; then
-    "$DRUID_BIN" registry login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
+    if [[ "$registry_host" == "artifacts.druid.gg" ]]; then
+      echo "Use druid login to publish to artifacts.druid.gg." >&2
+      return 1
+    fi
+    local login=(login)
+    if "$DRUID_BIN" registry --help >/dev/null 2>&1; then
+      login=(registry login)
+    fi
+    "$DRUID_BIN" "${login[@]}" --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
   fi
 }
 

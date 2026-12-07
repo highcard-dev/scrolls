@@ -148,6 +148,23 @@ assert_equals "start artifact registry" "$(head -n 1 "$tmp_dir/state/events.log"
   "registry login must happen before any push"
 
 reset_state
+DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_LEGACY=1 \
+SCROLL_REGISTRY_HOST=local-registry.example SCROLL_REGISTRY_USER=test-publisher \
+SCROLL_REGISTRY_PASSWORD=test-password SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_ARTIFACTS=0 \
+  bash "$push_script" >"$tmp_dir/local-login.out"
+grep -q '^start artifact login --host local-registry.example ' "$tmp_dir/state/events.log" || \
+  fail "local seeding must support the existing druid-cli binary"
+
+reset_state
+if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  SCROLL_REGISTRY_HOST=artifacts.druid.gg SCROLL_REGISTRY_USER=test-publisher \
+  SCROLL_REGISTRY_PASSWORD=test-password SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_ARTIFACTS=0 \
+  bash "$push_script" >"$tmp_dir/managed-login.out" 2>&1; then
+  fail "the managed registry must use Druid authentication"
+fi
+[[ ! -e "$tmp_dir/state/events.log" ]] || fail "the CLI received external credentials for the managed registry"
+
+reset_state
 if DRUID_BIN="$fake_druid" \
   FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
   FAKE_DRUID_SLEEP=0 \
