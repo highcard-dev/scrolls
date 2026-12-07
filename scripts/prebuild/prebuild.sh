@@ -10,6 +10,7 @@ case "$target" in
 esac
 artifact="artifacts.druid.gg/druid-team/$source"
 destination="$artifact-prebuild"
+candidate="$destination-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 scripts=$(cd "$(dirname "$0")" && pwd)
 source "$scripts/images.env"
 stage=$(mktemp -d)
@@ -42,7 +43,7 @@ summon() {
 }
 
 druid pull "$artifact" "$stage/source"
-ruby "$scripts/stage.rb" "$stage/source" "$target" "$destination" "${PREBUILD_CLI_IMAGE:?}"
+ruby "$scripts/stage.rb" "$stage/source" "$target" "$candidate" "${PREBUILD_CLI_IMAGE:?}"
 installer=$(druid push "$artifact-install-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}" "$stage/source")
 summon "$installer"
 druid run "$deployment" install
@@ -57,9 +58,10 @@ while true; do
   if jq -e '.install.verify_installed.status == "done"' <<< "$queue" >/dev/null; then break; fi
   sleep 10
 done
-release=$(python3 "$scripts/publish.py" "$deployment" "$destination" "${PREBUILD_FILE_IMAGE:?}")
+release=$(python3 "$scripts/publish.py" "$deployment" "$candidate" "${PREBUILD_FILE_IMAGE:?}")
 summon "$release"
 druid run "$deployment" install --wait
+python3 "$scripts/promote.py" "$release" "$destination"
 printf 'Verified %s from a fresh deployment of %s\n' "$destination" "$release"
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
   printf '* `%s` → `%s`\n' "$destination" "$release" >> "$GITHUB_STEP_SUMMARY"
