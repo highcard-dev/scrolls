@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from registry import authorized_request, read_manifest, registry_grant
+from registry import authorized_request, owner_token, read_manifest, registry_grant
 
 deployment, candidate = sys.argv[1:]
 if not re.fullmatch(r"[a-zA-Z0-9-]+", deployment):
@@ -16,15 +16,9 @@ operator = os.environ["DRUID_OPERATOR_URL"].rstrip("/")
 projection = f"{operator}/{deployment}/api/v1/scroll/commands/publish_prebuild/registry-grant"
 
 
-def user_token():
-    url = os.environ["DRUID_PLATFORM_URL"].rstrip("/") + "/auth/v2/token"
-    with authorized_request(url, os.environ["DRUID_API_KEY"]) as response:
-        return json.load(response)["token"]
-
-
 def renew():
     grant = registry_grant(repo)
-    with authorized_request(projection, user_token(), "PUT", {"registry": grant["registry"], "token": grant["token"]}):
+    with authorized_request(projection, owner_token(), "PUT", {"registry": grant["registry"], "token": grant["token"]}):
         pass
     return time.monotonic() + grant["expires_in"] / 2
 
@@ -35,6 +29,7 @@ try:
     while True:
         if time.monotonic() >= refresh_at:
             refresh_at = renew()
+        owner_token()
         queue = json.loads(subprocess.check_output(["druid", "queue", deployment]))
         state = queue.get("publish_prebuild", {}).get("push", {}).get("status")
         if state == "error":
@@ -45,5 +40,5 @@ try:
     digest, _ = read_manifest(repo, tag, registry_grant(repo)["token"])
     print(repo + "@" + digest)
 finally:
-    with authorized_request(projection, user_token(), "DELETE"):
+    with authorized_request(projection, owner_token(), "DELETE"):
         pass

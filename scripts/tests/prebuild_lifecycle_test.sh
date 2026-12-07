@@ -10,6 +10,9 @@ cat > "$tmp/druid" <<'FAKE'
 #!/usr/bin/env bash
 set -eu
 echo "$*" >> "$EVENTS"
+case "$1" in
+  release|run|queue) [[ $(cat "$DRUID_TOKEN_FILE") == operator-test ]] ;;
+esac
 case "$1 $2" in
   pull*) ;;
   push*) echo "$REPO@$SRC_DIGEST" ;;
@@ -37,6 +40,7 @@ cat > "$tmp/python3" <<'FAKE'
 #!/usr/bin/env bash
 set -eu
 case "${1##*/}" in
+  registry.py) printf 'operator-test' > "$DRUID_TOKEN_FILE" ;;
   publish.py) [[ "$2" == installer ]]; echo "publish $3" >> "$EVENTS"; echo "$REPO@$CAND_DIGEST" ;;
   promote.py) echo "promote $2 $3" >> "$EVENTS" ;;
   *) exit 2 ;;
@@ -50,7 +54,9 @@ if [[ "${*: -1}" == "$DRUID_PLATFORM_URL/engine/api/v1/deployment/"* ]]; then
   [[ "$header" == "Authorization: Bearer fixture" ]]
   id=${!#}; id=${id##*/}
   echo "check delete $id" >> "$EVENTS"
-  if [[ "$SCENARIO" == stuck-finalizer || $(grep -c "^check delete $id$" "$EVENTS") -eq 1 ]]; then
+  if [[ "$SCENARIO" == rate-limited && $(grep -c "^check delete $id$" "$EVENTS") -eq 1 ]]; then
+    echo 429
+  elif [[ "$SCENARIO" == stuck-finalizer || $(grep -c "^check delete $id$" "$EVENTS") -eq 1 ]]; then
     echo 200
   else
     echo 404
@@ -65,9 +71,9 @@ case "${*: -1}" in
 esac
 FAKE
 printf '#!/bin/sh\nexit 0\n' > "$tmp/ruby"
-cp "$tmp/ruby" "$tmp/sleep"
+printf '#!/bin/sh\necho "sleep $1" >> "$EVENTS"\n' > "$tmp/sleep"
 chmod +x "$tmp/druid" "$tmp/python3" "$tmp/ruby" "$tmp/sleep" "$tmp/curl"
-for SCENARIO in success larger-plan small-plan stuck-finalizer install-error verify-error; do
+for SCENARIO in success rate-limited larger-plan small-plan stuck-finalizer install-error verify-error; do
   export SCENARIO
   : > "$EVENTS"
   unset PREBUILD_PLAN
@@ -99,7 +105,10 @@ for SCENARIO in success larger-plan small-plan stuck-finalizer install-error ver
   grep -qx 'platform delete verifier --purge' "$EVENTS"
   [[ $(grep -c '^check delete verifier$' "$EVENTS") -eq 2 ]]
   grep -qx "platform summon $REPO@$CAND_DIGEST --plan ${PREBUILD_PLAN:-plan-5} --idle" "$EVENTS"
-  if [[ "$SCENARIO" == success || "$SCENARIO" == larger-plan ]]; then
+  if [[ "$SCENARIO" == rate-limited ]]; then
+    [[ $(grep -c '^sleep 61$' "$EVENTS") -eq 2 ]]
+  fi
+  if [[ "$SCENARIO" == success || "$SCENARIO" == larger-plan || "$SCENARIO" == rate-limited ]]; then
     [[ $status -eq 0 ]]
     grep -qx "promote $REPO@$CAND_DIGEST $REPO:cs2server-prebuild" "$EVENTS"
   else

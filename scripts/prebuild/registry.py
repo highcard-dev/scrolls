@@ -1,8 +1,12 @@
 """Read and promote hosted Scroll manifests using an owner-granted repository token."""
+import base64
 import hashlib
 import json
 import os
 import re
+import time
+from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -23,7 +27,42 @@ def authorized_request(url, token, method="GET", data=None):
     if data is not None:
         data = json.dumps(data).encode()
         headers["Content-Type"] = "application/json"
-    return http.open(Request(url, method=method, data=data, headers=headers), timeout=30)
+    request = Request(url, method=method, data=data, headers=headers)
+    for attempt in range(3):
+        try:
+            return http.open(request, timeout=30)
+        except HTTPError as error:
+            if error.code != 429 or attempt == 2:
+                raise
+            # Better Auth starts a fresh window after one minute without key use.
+            delay = error.headers.get("Retry-After") or error.headers.get("X-Retry-After", "")
+            wait = max(61, int(delay)) if delay.isdecimal() else 61
+            if wait > 120:
+                raise
+            error.close()
+            time.sleep(wait)
+
+
+def token_expiry(token):
+    payload = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["exp"]
+
+
+def owner_token():
+    path = Path(os.environ["DRUID_TOKEN_FILE"])
+    if path.exists():
+        token = path.read_text().strip()
+        if token_expiry(token) > time.time() + 120:
+            return token
+    url = os.environ["DRUID_PLATFORM_URL"].rstrip("/") + "/auth/v2/token"
+    with authorized_request(url, os.environ["DRUID_API_KEY"]) as response:
+        token = json.load(response)["token"]
+    if token_expiry(token) <= time.time() + 120:
+        raise ValueError("Auth returned an expiring operator credential")
+    # Each sequential workflow owns a private temporary directory.
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as output:
+        output.write(token)
+    return token
 
 
 def registry_grant(repo):
@@ -54,3 +93,7 @@ def read_manifest(repo, reference, token):
             or reference.startswith("sha256:") and reference != digest):
         raise ValueError("Registry returned a different manifest")
     return digest, manifest
+
+
+if __name__ == "__main__":
+    owner_token()

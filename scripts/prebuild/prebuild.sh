@@ -14,19 +14,27 @@ candidate="$destination-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 scripts=$(cd "$(dirname "$0")" && pwd)
 source "$scripts/images.env"
 stage=$(mktemp -d)
+export DRUID_TOKEN_FILE="$stage/operator.jwt"
+operator() {
+  python3 "$scripts/registry.py" || return 1
+  druid "$@"
+}
 deployment=
 remove_deployment() {
   [[ -n "$deployment" ]] || return 0
-  local id=$deployment code attempt
+  local id=$deployment code deadline=$((SECONDS + 300)) attempt
   druid platform delete "$id" --purge || return 1
   deployment=
   # Engine accepts deletion before the Operator finishes its finalizer.
-  for ((attempt=0; attempt<30; attempt++)); do
+  for ((attempt=0; attempt<30 && SECONDS<deadline; attempt++)); do
     code=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H @- \
       "${DRUID_PLATFORM_URL%/}/engine/api/v1/deployment/$id" <<<"Authorization: Bearer ${DRUID_API_KEY:?}") || code=000
     case "$code" in
       404) return 0 ;;
-      200|429|5??|000) sleep 5 ;;
+      429)
+        (( SECONDS + 61 < deadline )) || break
+        sleep 61 ;;
+      200|5??|000) sleep 5 ;;
       *) echo "Cannot confirm deletion of $id (HTTP $code)" >&2; return 1 ;;
     esac
   done
@@ -64,7 +72,7 @@ summon() {
   deployment=$id
   # Large Steam bundles can take time to materialize on a fresh volume.
   for ((i=0; i<360; i++)); do
-    if druid release "$deployment" 2>/dev/null | jq -e --arg digest "$digest" '.digest == $digest' >/dev/null; then
+    if operator release "$deployment" 2>/dev/null | jq -e --arg digest "$digest" '.digest == $digest' >/dev/null; then
       return 0
     fi
     sleep 10
@@ -77,11 +85,11 @@ druid pull "$artifact" "$stage/source"
 ruby "$scripts/stage.rb" "$stage/source" "$target" "$candidate" "${PREBUILD_CLI_IMAGE:?}"
 installer=$(druid push "$artifact-install-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}" "$stage/source")
 summon "$installer"
-druid run "$deployment" install
+operator run "$deployment" install
 # A Steam install can outlast an individual HTTP request. Wait for its final
 # procedure and surface an earlier failed procedure immediately.
 while true; do
-  queue=$(druid queue "$deployment")
+  queue=$(operator queue "$deployment")
   if jq -e 'any(.install[]?; .status == "error")' <<< "$queue" >/dev/null; then
     echo "Install failed on $deployment" >&2
     exit 1
@@ -92,7 +100,7 @@ done
 release=$(python3 "$scripts/publish.py" "$deployment" "$candidate")
 remove_deployment
 summon "$release"
-druid run "$deployment" install --wait
+operator run "$deployment" install --wait
 python3 "$scripts/promote.py" "$release" "$destination"
 printf 'Verified %s from a fresh deployment of %s\n' "$destination" "$release"
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
