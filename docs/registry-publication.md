@@ -5,16 +5,18 @@ CI builds the Scroll UI, validates the catalog, logs into the registry and runs
 and local seeding. Release runs update the existing repositories and tags,
 with category metadata pushed before Scroll artifacts.
 
-There are no Druid account credentials, Core/Auth API calls, publication
-snapshots, catalog registration calls or visibility changes. These repositories
-are already public and registered; CI only updates their OCI artifacts.
+CI signs in with a Druid API key. Auth issues a short-lived grant for each
+repository that the CLI pushes. The existing public repositories and their
+visibility stay under platform management.
 
 ## Configuration
 
-Only two GitHub Actions secrets are required:
+Set `DRUID_PLATFORM_URL` to the Druid API gateway. Configure two GitHub Actions
+secrets with separate registry grants:
 
-- `SCROLL_REGISTRY_USER`
-- `SCROLL_REGISTRY_PASSWORD`
+- `DRUID_PREVIEW_API_KEY` needs `registry:push` on the preview namespace.
+- `DRUID_RELEASE_API_KEY` needs `registry:push` on the release namespace and
+  access to the private demo namespace in `SPACEDRUIDS_REGISTRY_NAMESPACE`.
 
 Optional repository variables override the existing defaults:
 
@@ -24,12 +26,13 @@ Optional repository variables override the existing defaults:
 | `SCROLL_REGISTRY_NAMESPACE` | `druid-team` |
 | `SCROLL_PREVIEW_NAMESPACE` | `druid-team-experimental` |
 | `SCROLL_REGISTRY_RUNTIME_NAMESPACE` | Release namespace |
-| `DRUID_CLI_VERSION` | `v0.1.257` |
+| `DRUID_RUNTIME_VERSION` | `v0.1.283` |
 
-`DRUID_CLI_VERSION` selects the released CLI and default runtime image tag.
+CI downloads Druid CLI v1.2.0 and verifies the release checksum.
+`DRUID_RUNTIME_VERSION` selects the default workload image tag. Existing
+installations can keep their `DRUID_CLI_VERSION` value for that tag.
 `DRUID_SCROLL_RUNTIME_IMAGE` and `DRUID_SCROLL_STEAMCMD_IMAGE` can override the
-runtime image references independently. CI downloads the CLI release binary;
-it does not check out or build CLI source.
+runtime image references independently.
 
 Same-repository PRs push preview tags suffixed with `-pr<number>` into the
 preview namespace without changing release tags or category metadata. Fork
@@ -50,5 +53,3 @@ and workflow parser are removed.
 The Scroll UI still needs published Druid UI packages exporting
 `ensureFileService`, `addAndRunCommand` and `stopCommand`, and a matching lockfile.
 Local unpublished packages do not prove that a clean CI build will pass.
-Registry updates themselves do not depend on Core publication APIs or a Druid
-account.

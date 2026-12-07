@@ -14,7 +14,7 @@ SCROLL_REGISTRY_NAMESPACE="${SCROLL_REGISTRY_NAMESPACE:-druid-team}"
 SCROLL_DEMO_REGISTRY_NAMESPACE="${SCROLL_DEMO_REGISTRY_NAMESPACE:-}"
 SCROLL_REGISTRY_USER="${SCROLL_REGISTRY_USER:-}"
 SCROLL_REGISTRY_PASSWORD="${SCROLL_REGISTRY_PASSWORD:-}"
-DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-v0.1.283}"
+DRUID_RUNTIME_VERSION="${DRUID_RUNTIME_VERSION:-${DRUID_CLI_VERSION:-v0.1.283}}"
 SCROLL_PUSH_CATEGORIES="${SCROLL_PUSH_CATEGORIES:-1}"
 SCROLL_PUSH_ARTIFACTS="${SCROLL_PUSH_ARTIFACTS:-1}"
 SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
@@ -36,7 +36,7 @@ registry_host="${registry_host%%/*}"
 registry_prefix="${registry_host}/${SCROLL_REGISTRY_NAMESPACE}"
 runtime_namespace="${SCROLL_REGISTRY_RUNTIME_NAMESPACE:-${SCROLL_REGISTRY_NAMESPACE}}"
 runtime_prefix="${registry_host}/${runtime_namespace}"
-runtime_image="${DRUID_SCROLL_RUNTIME_IMAGE:-${runtime_prefix}/druid:${DRUID_CLI_VERSION}}"
+runtime_image="${DRUID_SCROLL_RUNTIME_IMAGE:-${runtime_prefix}/druid:${DRUID_RUNTIME_VERSION}}"
 steamcmd_image="${DRUID_SCROLL_STEAMCMD_IMAGE:-${runtime_image}-steamcmd}"
 
 push_pids=()
@@ -76,7 +76,7 @@ login_if_configured() {
     return 0
   fi
   if [[ -n "$SCROLL_REGISTRY_USER" && -n "$SCROLL_REGISTRY_PASSWORD" ]]; then
-    "$DRUID_BIN" login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
+    "$DRUID_BIN" registry login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
   fi
 }
 
