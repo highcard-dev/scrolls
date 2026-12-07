@@ -48,8 +48,8 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
-      - run: go install github.com/ericchiang/pup@latest
+          go-version: "1.26.x"
+      - run: go install github.com/ericchiang/pup@v0.4.0
       - run: ./scrolls/minecraft/forge/fetch.sh ${{ matrix.version }}
       - run: mkdir -p forge && mv forge-${{ matrix.version }}.jar forge/forge-${{ matrix.version }}.jar
       - uses: jakejarvis/s3-sync-action@master
