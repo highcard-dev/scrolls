@@ -14,7 +14,7 @@ mkdir -p "$tmp_dir/bin"
 cp "$repo_root/scripts/tests/fixtures/fake-stage-go.sh" "$tmp_dir/bin/go"
 chmod +x "$tmp_dir/bin/go"
 export PATH="$tmp_dir/bin:$PATH"
-export DRUID_RUNTIME_VERSION="${DRUID_RUNTIME_VERSION:-test-runtime}"
+export DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-test-runtime}"
 unset DRUID_SCROLL_RUNTIME_IMAGE DRUID_SCROLL_STEAMCMD_IMAGE
 
 fail() {
@@ -63,7 +63,7 @@ artifact_dry_run="$(
   fail "release pushes must update the existing repositories and tags"
 [[ "$artifact_dry_run" == *"artifacts.druid.gg/druid-team/scroll-minecraft-forge:26.3 ./scrolls/minecraft/forge/26.3"* ]] || \
   fail "release pushes must include the new Forge 26.3 Scroll"
-[[ "$artifact_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_RUNTIME_VERSION}"* ]] || \
+[[ "$artifact_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}"* ]] || \
   fail "release pushes must preserve runtime image references"
 [[ "$category_dry_run" == *"artifacts.druid.gg/druid-team/scroll-minecraft-spigot"* ]] || \
   fail "category metadata must retain the configured registry namespace"
@@ -98,9 +98,9 @@ preview_dry_run="$(
 )"
 [[ "$preview_dry_run" == *"artifacts.druid.gg/druid-team-experimental/scroll-minecraft-spigot:1.17-pr123"* ]] || \
   fail "preview pushes must use the preview namespace and tag suffix"
-[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_RUNTIME_VERSION}"* ]] || \
+[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}"* ]] || \
   fail "preview pushes must leave runtime images in the release namespace"
-[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_RUNTIME_VERSION}-steamcmd"* ]] || \
+[[ "$preview_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}-steamcmd"* ]] || \
   fail "preview pushes must preserve the SteamCMD runtime image"
 
 serial_dry_run="$(SCROLL_PUSH_DRY_RUN=1 SCROLL_PUSH_JOBS=1 bash "$push_script")"
@@ -137,39 +137,20 @@ reset_state
 DRUID_BIN="$fake_druid" \
 FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
 FAKE_DRUID_SLEEP=0 \
-SCROLL_REGISTRY_HOST=local-registry.example \
 SCROLL_REGISTRY_USER=test-publisher \
 SCROLL_REGISTRY_PASSWORD=test-password \
 SCROLL_PUSH_ARTIFACTS=0 \
   bash "$push_script" >"$tmp_dir/login.out"
-grep -q '^start artifact registry login --host local-registry.example --user test-publisher --password test-password$' "$tmp_dir/state/events.log" || \
+grep -q '^start artifact login --host artifacts.druid.gg --user test-publisher --password test-password$' "$tmp_dir/state/events.log" || \
   fail "configured registry credentials must be passed to druid login"
-assert_equals "start artifact registry" "$(head -n 1 "$tmp_dir/state/events.log" | cut -d ' ' -f1-3)" \
+assert_equals "start artifact login" "$(head -n 1 "$tmp_dir/state/events.log" | cut -d ' ' -f1-3)" \
   "registry login must happen before any push"
-
-reset_state
-DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_LEGACY=1 \
-SCROLL_REGISTRY_HOST=local-registry.example SCROLL_REGISTRY_USER=test-publisher \
-SCROLL_REGISTRY_PASSWORD=test-password SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_ARTIFACTS=0 \
-  bash "$push_script" >"$tmp_dir/local-login.out"
-grep -q '^start artifact login --host local-registry.example ' "$tmp_dir/state/events.log" || \
-  fail "local seeding must support the existing druid-cli binary"
-
-reset_state
-if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
-  SCROLL_REGISTRY_HOST=artifacts.druid.gg SCROLL_REGISTRY_USER=test-publisher \
-  SCROLL_REGISTRY_PASSWORD=test-password SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_ARTIFACTS=0 \
-  bash "$push_script" >"$tmp_dir/managed-login.out" 2>&1; then
-  fail "the managed registry must use Druid authentication"
-fi
-[[ ! -e "$tmp_dir/state/events.log" ]] || fail "the CLI received external credentials for the managed registry"
 
 reset_state
 if DRUID_BIN="$fake_druid" \
   FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
   FAKE_DRUID_SLEEP=0 \
-  FAKE_DRUID_FAIL_REF=login \
-  SCROLL_REGISTRY_HOST=local-registry.example \
+  FAKE_DRUID_FAIL_REF=--host \
   SCROLL_REGISTRY_USER=test-publisher \
   SCROLL_REGISTRY_PASSWORD=test-password \
   SCROLL_PUSH_ARTIFACTS=0 \

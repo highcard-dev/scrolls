@@ -5,11 +5,6 @@ set -u
 state_dir="${FAKE_DRUID_STATE_DIR:?FAKE_DRUID_STATE_DIR is required}"
 sleep_seconds="${FAKE_DRUID_SLEEP:-0.02}"
 
-if [[ "$*" = "registry --help" ]]; then
-  [[ "${FAKE_DRUID_LEGACY:-0}" = 0 ]]
-  exit $?
-fi
-
 kind="artifact"
 ref="${2:-}"
 if [[ "${1:-}" = "push" && "${2:-}" = "category" ]]; then
