@@ -5,9 +5,9 @@ CI builds the Scroll UI, validates the catalog, logs into the registry and runs
 and local seeding. Release runs update the existing repositories and tags,
 with category metadata pushed before Scroll artifacts.
 
-There are no Druid account credentials, Core/Auth API calls, publication
-snapshots, catalog registration calls or visibility changes. These repositories
-are already public and registered; CI only updates their OCI artifacts.
+Catalog publication uses the existing Harbor registry account to update the
+registered OCI repositories. The hosted Steam installer uses a separate Druid
+build account.
 
 ## Configuration
 
@@ -79,3 +79,7 @@ for the hosted platform. Set `DRUID_PREBUILD_API_KEY` as an Actions secret for
 the build owner. The owner needs capacity for the installer and permission to
 push to `druid-team`. Set `PREBUILD_PLAN` to select a specific eligible plan,
 or let the workflow select the least expensive eligible plan.
+
+A platform administrator issues the build key for the owner account. The
+provisioning procedure also covers rotation and revocation. [Issue a Druid
+Cloud build key](https://github.com/highcard-dev/monorepo/blob/master/apps/services/core/README.md#issue-a-druid-cloud-build-key)
