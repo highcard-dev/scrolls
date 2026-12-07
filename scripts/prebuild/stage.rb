@@ -62,13 +62,11 @@ image = annotations.fetch('gg.druid.scroll.image')
 mount = {'volume' => 'workspace', 'sub_path' => 'data', 'path' => '/server'}
 installed = target.start_with?('rust-') ? 'test -s /server/RustDedicated' : 'test -d /server/serverfiles && test -n "$(find /server/serverfiles -type f -size +1024k -print -quit)"'
 release_scroll = Marshal.load(Marshal.dump(scroll))
-release_size = target == 'cs2server' ? '70Gi' : annotations.fetch('gg.druid.scroll.minDisk', "#{size}Gi")
-release_scroll.fetch('volumes').fetch('workspace')['size'] = release_size
 release_scroll['commands']['install'] = {'run' => 'once', 'procedures' => [{
   'id' => 'verify', 'image' => image, 'mounts' => [mount], 'command' => ['sh', '-ec', installed]
 }]}
 File.write(File.join(release, 'scroll.yaml'), YAML.dump(release_scroll))
-File.write(File.join(release, 'annotations.json'), JSON.generate(annotations.merge('gg.druid.scroll.minDisk' => release_size)))
+File.write(File.join(release, 'annotations.json'), JSON.generate(annotations.merge('gg.druid.scroll.minDisk' => "#{size}Gi")))
 FileUtils.mkdir_p(File.join(release, 'data', 'workspace'))
 scroll['volumes']['publisher'] = {'size' => "#{size}Gi", 'chunks' => %w[release tmp].map { |name| {'name' => name, 'path' => name} }}
 push = ['druid', 'push', destination, '/publish']

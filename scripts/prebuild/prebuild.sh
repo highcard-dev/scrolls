@@ -32,14 +32,20 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 summon() {
-  local ref=$1 plan=${PREBUILD_PLAN:-} digest=${1##*@} id
+  local ref=$1 plan minimum digest=${1##*@} id
   if [[ "${ref%@*}" != "${artifact%:*}" || ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "Expected the immutable digest of the published Scroll" >&2
     return 1
   fi
-  if [[ -z $plan ]]; then
-    plan=$(curl -fsSG --max-time 40 "${DRUID_PLATFORM_URL:?}/scrolls/v1/plans" --data-urlencode "artifact=$ref" |
-      jq -er 'min_by(.price).slug | strings | select(length > 0)')
+  minimum=$(curl -fsSG --max-time 40 "${DRUID_PLATFORM_URL:?}/scrolls/v1/plans" --data-urlencode "artifact=$ref" |
+    jq -er 'min_by(.price).slug | strings | select(length > 0)')
+  plan=${PREBUILD_PLAN:-$minimum}
+  # Druid plans are ordered by their number of CPU, memory and storage units.
+  if ! jq -en --arg plan "$plan" --arg minimum "$minimum" '
+    def units: capture("^plan-(?<n>[1-9][0-9]*)$").n | tonumber;
+    ($plan | units) >= ($minimum | units)' >/dev/null; then
+    echo "Plan $plan cannot run $ref. This Scroll needs $minimum or larger." >&2
+    return 1
   fi
   id=$(druid platform summon "$ref" --plan "$plan" --idle)
   [[ $id =~ ^[a-zA-Z0-9-]+$ ]] || return 1

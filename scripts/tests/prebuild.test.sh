@@ -25,6 +25,10 @@ export DRUID_REGISTRY_PLAIN_HTTP=true
 cp -R scrolls/lgsm/cs2server "$tmp/source"
 echo '{"gg.druid.scroll.image":"debian:bookworm-slim","gg.druid.scroll.category":"cs2"}' > "$tmp/source/annotations.json"
 ruby scripts/prebuild/stage.rb "$tmp/source" cs2server "$registry:cs2server-prebuild" "$PREBUILD_CLI_IMAGE"
+jq -e '."gg.druid.scroll.minDisk" == "190Gi"' "$tmp/source/annotations.json" >/dev/null
+jq -e '."gg.druid.scroll.minDisk" == "95Gi"' "$tmp/source/data/publisher/release/annotations.json" >/dev/null
+ruby -ryaml -e 'abort unless ARGV.all? { |scroll| YAML.load_file(scroll).dig("volumes", "workspace", "size") == "95Gi" }' \
+  "$tmp/source/scroll.yaml" "$tmp/source/data/publisher/release/scroll.yaml"
 installer=$("$tmp/druid" push "$registry:installer" "$tmp/source")
 "$tmp/druid" pull "$installer" "$tmp/runtime"
 workspace="$tmp/runtime/data/workspace"
