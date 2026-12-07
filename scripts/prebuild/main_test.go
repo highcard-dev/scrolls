@@ -38,3 +38,16 @@ func TestSelectSpecsRejectsDayZ(t *testing.T) {
 		t.Fatal("selectSpecs(dayzserver) returned nil error")
 	}
 }
+
+func TestSelectSpecsDeduplicatesTargetAliases(t *testing.T) {
+	targets, err := selectSpecs("cs2,arkserver,cs2server," + prebuiltRef("arkserver"))
+	if err != nil || len(targets) != 2 || targets[0] != "cs2server" || targets[1] != "arkserver" {
+		t.Fatalf("got %v, %v", targets, err)
+	}
+}
+
+func TestSelectSpecsRejectsEmptySelection(t *testing.T) {
+	if _, err := selectSpecs(", ,"); err == nil {
+		t.Fatal("expected an empty target list to fail")
+	}
+}

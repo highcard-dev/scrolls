@@ -27,6 +27,7 @@ func selectSpecs(raw string) ([]string, error) {
 		return steamTargets, nil
 	}
 	var selected []string
+	seen := make(map[string]bool)
 	for _, token := range strings.Split(raw, ",") {
 		name := strings.TrimSpace(token)
 		if name == "" {
@@ -35,7 +36,10 @@ func selectSpecs(raw string) ([]string, error) {
 		found := false
 		for _, target := range steamTargets {
 			if name == target || name == strings.TrimSuffix(target, "server") || name == prebuiltRef(target) {
-				selected = append(selected, target)
+				if !seen[target] {
+					selected = append(selected, target)
+					seen[target] = true
+				}
 				found = true
 				break
 			}
@@ -43,6 +47,9 @@ func selectSpecs(raw string) ([]string, error) {
 		if !found {
 			return nil, fmt.Errorf("unknown prebuild target %q", name)
 		}
+	}
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("expected a Steam prebuild target")
 	}
 	return selected, nil
 }

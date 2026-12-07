@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       targets:
-        description: "one scroll, comma-separated scrolls, or all-steam"
+        description: "Druid Cloud targets (for example cs2server, arkserver,cs2server, or all-steam)"
         required: false
         default: "all-steam"
   schedule:
@@ -36,6 +36,9 @@ jobs:
       max-parallel: 1
       matrix:
         target: ${{ fromJson(needs.resolve-targets.outputs.targets) }}
+    concurrency:
+      group: druid-cloud-prebuild-${{ matrix.target }}
+      cancel-in-progress: false
     timeout-minutes: 240
     env:
       DRUID_PLATFORM_URL: ${{ vars.DRUID_PLATFORM_URL }}
