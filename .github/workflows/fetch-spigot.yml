@@ -36,6 +36,7 @@ jobs:
             { java-version: "25", spigot-version: "26.1.1" },
             { java-version: "25", spigot-version: "26.1.2" },
             { java-version: "25", spigot-version: "26.2" },
+            { java-version: "25", spigot-version: "26.4" },
           ]
     runs-on: ubuntu-latest
     steps:
