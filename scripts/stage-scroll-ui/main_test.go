@@ -532,13 +532,22 @@ func TestRustStartScriptsDoNotOverrideUIManagedConvars(t *testing.T) {
 	}
 }
 
+// Scrolls with their own UI do not receive the generated game-server editor.
+func usesGeneratedGameServerUI(path string) bool {
+	path = filepath.ToSlash(path)
+	return !strings.Contains(path, "/.sample/") &&
+		!strings.Contains(path, "/spacedruids") &&
+		!strings.Contains(path, "/gunter3/") &&
+		!strings.Contains(path, "/litellm/")
+}
+
 func TestCatalogCoversEveryCheckedInGameServerScroll(t *testing.T) {
 	count := 0
 	err := filepath.Walk(filepath.Join("..", "..", "scrolls"), func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() || info.Name() != "scroll.yaml" || strings.Contains(filepath.ToSlash(path), "/.sample/") || strings.Contains(filepath.ToSlash(path), "/spacedruids") || strings.Contains(filepath.ToSlash(path), "/gunter3/") {
+		if info.IsDir() || info.Name() != "scroll.yaml" || !usesGeneratedGameServerUI(path) {
 			return nil
 		}
 		count++
@@ -562,7 +571,7 @@ func TestEveryCheckedInGameServerScrollStagesAsACompleteUIPackage(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		if info.IsDir() || info.Name() != "scroll.yaml" || strings.Contains(filepath.ToSlash(path), "/.sample/") || strings.Contains(filepath.ToSlash(path), "/spacedruids") || strings.Contains(filepath.ToSlash(path), "/gunter3/") {
+		if info.IsDir() || info.Name() != "scroll.yaml" || !usesGeneratedGameServerUI(path) {
 			return nil
 		}
 		count++

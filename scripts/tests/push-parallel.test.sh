@@ -214,6 +214,9 @@ SCROLL_PUSH_ARTIFACTS=1 \
   bash "$push_script" >"$tmp_dir/ui-selection.out"
 grep -q '/ui-minecraft/dist/app.wasm' "$tmp_dir/state/staging.log" || fail "Minecraft Rust UI was not selected"
 grep -q '/ui/dist/app.wasm' "$tmp_dir/state/staging.log" || fail "non-Minecraft UI selection changed"
+if grep -q '/litellm/' "$tmp_dir/state/staging.log"; then
+  fail "LiteLLM must use its own Admin UI"
+fi
 for game in spacedruids spacedruids-multiplayer; do
   grep -q "/$game/1.0.0|--preserve-ui" "$tmp_dir/state/staging.log" || fail "$game must preserve its authored UI"
 done
