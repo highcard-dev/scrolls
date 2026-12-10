@@ -1,0 +1,5 @@
+model_list: []
+general_settings:
+  store_model_in_db: true
+litellm_settings:
+  telemetry: false

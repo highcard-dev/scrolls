@@ -1,0 +1,60 @@
+$connection = null
+$code = null
+$models = []
+$busy = false
+$error = null
+$name = ""
+$model = ""
+$provider = "chatgpt"
+$apiKey = ""
+
+root = Stack([
+  Row([
+    Heading("LiteLLM"),
+    SecondaryButton("Refresh", {type: "Refresh", params: {}}, $busy)
+  ], "md"),
+  $error ? StatusMessage($error, "error") : null,
+  Card("ChatGPT subscription", [
+    $connection == "pending" ? Stack([
+      TextContent("Enter this code on the OpenAI sign-in page."),
+      Heading($code),
+      Row([
+        Button("Open OpenAI sign-in", {type: "OpenVerification", params: {}}, $busy),
+        SecondaryButton("I entered the code", {type: "Confirm", params: {}}, $busy),
+        SecondaryButton("Cancel", {type: "Cancel", params: {}}, $busy)
+      ], "sm"),
+      TextContent("https://auth.openai.com/codex/device")
+    ], "md") : $connection == "connected" ? Stack([
+      Badge("Connected"),
+      SecondaryButton("Disconnect", {type: "Disconnect", params: {}}, $busy)
+    ], "md") : Stack([
+      TextContent("Connect a ChatGPT subscription with Codex access. OpenAI will ask for a one-time code."),
+      Button($busy ? "Connecting…" : "Connect ChatGPT", {type: "Connect", params: {}}, $busy)
+    ], "md")
+  ]),
+  Card("Model routes", [
+    Field("Provider", "", [
+      Select([
+        {label: "ChatGPT subscription", value: "chatgpt"},
+        {label: "OpenAI API key", value: "openai"},
+        {label: "Anthropic API key", value: "anthropic"}
+      ], $provider, {type: "Provider", params: {}}, $busy)
+    ]),
+    $provider != "chatgpt" ? Field("API key", "", [
+      PasswordInput($apiKey, {type: "ApiKey", params: {}}, $busy)
+    ]) : null,
+    Grid([
+      Field("Model ID", "The model ID from your provider.", [
+        Input($model, {type: "Model", params: {}}, $busy)
+      ]),
+      Field("Alias", "The name callers send to LiteLLM.", [
+        Input($name, {type: "Name", params: {}}, $busy)
+      ])
+    ]),
+    Button("Add model route", {type: "AddModel", params: {}}, $busy || !$name || !$model || ($provider == "chatgpt" ? $connection != "connected" : !$apiKey)),
+    @Each($models, "model", Row([
+      Stack([Badge(model.name), TextContent(model.model)], "sm"),
+      SecondaryButton("Remove route", {type: "RemoveModel", params: {id: model.id}}, $busy)
+    ], "md"))
+  ])
+], "md")

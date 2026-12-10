@@ -64,6 +64,8 @@ jobs:
           cargo test --manifest-path private/client/Cargo.toml --locked
           cargo fmt --manifest-path private/client/Cargo.toml --check
           sh private/client/build.sh
+      - name: Build the LiteLLM private dashboard
+        run: bash scrolls/litellm/ui/build.sh
       - name: Build scroll tree
         if: github.event_name == 'pull_request'
         run: make build-tree
