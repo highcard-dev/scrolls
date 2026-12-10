@@ -10,6 +10,8 @@ volumes:
       - {name: app, path: app}
   postgres:
     size: 5Gi
+  chatgpt:
+    size: 1Gi
 ports:
   - {name: gateway, port: 4000, protocol: http, visibility: private}
   - {name: postgres, port: 5432, protocol: tcp, visibility: private}
@@ -48,10 +50,18 @@ commands:
   gateway:
     run: persistent
     procedures:
-      - image: ghcr.io/berriai/litellm@sha256:e66ca4822ce39747f4e27137370bc426d49432d5f0097ea23dfc4aafa4980aab
+      - image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+        command: [install, -d, "-m", "0700", "-o", "65532", "-g", "65532", /state/chatgpt]
+        mounts:
+          - {volume: chatgpt, path: /state}
+      - id: litellm-dashboard
+        image: ghcr.io/berriai/litellm@sha256:e66ca4822ce39747f4e27137370bc426d49432d5f0097ea23dfc4aafa4980aab
         command: [sh, /scroll/gateway.sh]
+        env:
+          CHATGPT_TOKEN_DIR: /state/chatgpt
         mounts:
           - {volume: app, path: /scroll, sub_path: app, read_only: true}
+          - {volume: chatgpt, path: /state}
         expectedPorts:
           - {name: gateway}
         readiness: {kind: http, port: gateway, path: /health/readiness}
