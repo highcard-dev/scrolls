@@ -54,8 +54,8 @@ artifact_dry_run="$(
   SCROLL_PUSH_ARTIFACTS=1 \
     bash "$push_script"
 )"
-[[ "$artifact_dry_run" == *"scroll-spacedruids:1.0.0 ./scrolls/spacedruids/1.0.0"* ]] || \
-  fail "release catalog must include the self-contained SpaceDruids Scroll"
+[[ "$artifact_dry_run" != *"scroll-spacedruids:"* ]] || \
+  fail "standalone SpaceDruids must publish through the App workflow"
 [[ "$artifact_dry_run" == *"scroll-spacedruids-multiplayer:1.0.0 ./scrolls/spacedruids-multiplayer/1.0.0"* ]] || \
   fail "release catalog must include the multiplayer backend Scroll"
 [[ "$artifact_dry_run" != *"scroll-gunter3"* ]] || fail "local game must not appear in the release catalog"
@@ -65,17 +65,16 @@ artifact_dry_run="$(
   fail "release pushes must include the new Forge 26.3 Scroll"
 [[ "$artifact_dry_run" == *"-i artifacts.druid.gg/druid-team/druid:${DRUID_CLI_VERSION}"* ]] || \
   fail "release pushes must preserve runtime image references"
+[[ "$category_dry_run" != *"scroll-spacedruids spacedruids "* ]] || fail "standalone SpaceDruids must be absent from the Scroll categories"
 [[ "$category_dry_run" == *"artifacts.druid.gg/druid-team/scroll-minecraft-spigot"* ]] || \
   fail "category metadata must retain the configured registry namespace"
 private_demos="$(SCROLL_PUSH_DRY_RUN=1 SCROLL_DEMO_REGISTRY_NAMESPACE=druid-team-private bash "$push_script")"
-for game in spacedruids spacedruids-multiplayer; do
-  [[ "$private_demos" == *"push category artifacts.druid.gg/druid-team-private/scroll-$game "* ]] ||
-    fail "missing private demo category for $game"
-  [[ "$private_demos" == *"artifacts.druid.gg/druid-team-private/scroll-$game:1.0.0 "* ]] ||
-    fail "missing private demo artifact for $game"
-  [[ "$private_demos" != *"artifacts.druid.gg/druid-team/scroll-$game:1.0.0 "* ]] ||
-    fail "demo leaked into the team registry namespace"
-done
+[[ "$private_demos" == *"push category artifacts.druid.gg/druid-team-private/scroll-spacedruids-multiplayer "* ]] ||
+  fail "missing private SpaceDruids Multiplayer category"
+[[ "$private_demos" == *"artifacts.druid.gg/druid-team-private/scroll-spacedruids-multiplayer:1.0.0 "* ]] ||
+  fail "missing private SpaceDruids Multiplayer artifact"
+[[ "$private_demos" != *"artifacts.druid.gg/druid-team/scroll-spacedruids-multiplayer:1.0.0 "* ]] ||
+  fail "SpaceDruids Multiplayer leaked into the team registry namespace"
 [[ "$private_demos" == *"artifacts.druid.gg/druid-team/scroll-minecraft-spigot:1.17 "* ]] ||
   fail "private demos must not move other releases"
 expected_categories="$(printf '%s\n' "$category_dry_run" | grep -Ec '^"?druid"? push category ')"
@@ -217,20 +216,19 @@ grep -q '/ui/dist/app.wasm' "$tmp_dir/state/staging.log" || fail "non-Minecraft 
 if grep -q '/litellm/' "$tmp_dir/state/staging.log"; then
   fail "LiteLLM must use its own Admin UI"
 fi
-for game in spacedruids spacedruids-multiplayer; do
-  grep -q "/$game/1.0.0|--preserve-ui" "$tmp_dir/state/staging.log" || fail "$game must preserve its authored UI"
-done
+grep -q '/spacedruids-multiplayer/1.0.0|--preserve-ui' "$tmp_dir/state/staging.log" ||
+  fail "SpaceDruids Multiplayer must preserve its authored UI"
 
 reset_state
 DRUID_BIN="$fake_druid" \
 FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
 FAKE_DRUID_SLEEP=0 \
 SCROLL_PUSH_UI=0 \
-SCROLL_PUSH_SOURCE_FILTER=/spacedruids/ \
+SCROLL_PUSH_SOURCE_FILTER=/spacedruids-multiplayer/ \
 SCROLL_PUSH_CATEGORIES=0 \
 SCROLL_PUSH_ARTIFACTS=1 \
   bash "$push_script" >"$tmp_dir/authored-staging.out"
-grep -q '/spacedruids/1.0.0|--preserve-ui' "$tmp_dir/state/staging.log" || \
+grep -q '/spacedruids-multiplayer/1.0.0|--preserve-ui' "$tmp_dir/state/staging.log" || \
   fail "disabling editor injection must not skip authored UI staging"
 
 echo "push parallelism tests passed ($expected_categories categories, $expected_artifacts artifacts)"

@@ -1,0 +1,2 @@
+ui:
+  wasm: dist/app.wasm

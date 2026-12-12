@@ -55,9 +55,9 @@ if [ "$watch" = 1 ]; then
     if [ "$current" != "$previous" ]; then
       previous=$current
       if [ -n "$document" ]; then
-        "$0" "$manifest" "$output" "--name=$name" "--document=$document" || true
+        sh "$0" "$manifest" "$output" "--name=$name" "--document=$document" || true
       else
-        "$0" "$manifest" "$output" "--name=$name" || true
+        sh "$0" "$manifest" "$output" "--name=$name" || true
       fi
     fi
     sleep 1
