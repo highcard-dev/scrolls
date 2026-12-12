@@ -1,5 +1,9 @@
 # Scrolls Registry
 
+## Build installed Steam Scrolls
+
+Run the **Prebuild Steam Scrolls** workflow to install a Scroll on Druid Cloud and publish the verified result in its game repository. [Cloud build instructions](docs/registry-publication.md#build-installed-steam-scrolls-on-druid-cloud)
+
 ## keepAliveTraffic
 
 On Kubernetes runtimes, `keepAliveTraffic` is an enforcement rule for job procedures. If the configured pod RX-byte window elapses below the expected traffic threshold, druid stops that procedure cleanly and lets the command run mode decide what runs next.

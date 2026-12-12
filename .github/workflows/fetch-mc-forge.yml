@@ -4,8 +4,10 @@ on:
   schedule:
     - cron: "0 2 * * *"
 jobs:
-  build-spigot:
+  build-forge:
+    timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         version:
           [
@@ -42,12 +44,12 @@ jobs:
           ]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
-      - run: go install github.com/ericchiang/pup@latest
+          go-version: "1.26.x"
+      - run: go install github.com/ericchiang/pup@v0.4.0
       - run: ./scrolls/minecraft/forge/fetch.sh ${{ matrix.version }}
       - run: mkdir -p forge && mv forge-${{ matrix.version }}.jar forge/forge-${{ matrix.version }}.jar
       - uses: jakejarvis/s3-sync-action@master
