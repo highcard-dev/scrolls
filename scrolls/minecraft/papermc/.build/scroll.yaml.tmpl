@@ -16,20 +16,12 @@ commands:
     run: persistent
     procedures:
     - id: coldstart
+      runtime: wasmtime
       image: {{ .ColdstarterImage }}
       expectedPorts:
       - name: main
       - name: rcon
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "packet_handler/minecraft.lua"
-        DRUID_PORT_RCON_COLDSTARTER: "generic"
-      command:
-      - druid-coldstarter
+      command: [/coldstart.wasm]
     - id: start
       image: eclipse-temurin:{{ or .Vars.jdkVersion "21" }}-jre
       expectedPorts:

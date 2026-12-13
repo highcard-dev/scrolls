@@ -25,26 +25,15 @@ commands:
     run: persistent
     procedures:
     - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
+      runtime: wasmtime
+      image: artifacts.druid.gg/druid-team/coldstarter-sdtdserver:scroll-build
       expectedPorts:
       - name: main
         keepAliveTraffic: 6mb/30m
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
       env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "packet_handler/query.lua"
-        DRUID_COLDSTARTER_VAR_GAME_NAME: "7 Days To Die"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_FOLDER: "7DTD"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_ID: "0"
         DRUID_COLDSTARTER_VAR_MAP_NAME: "server idle"
         DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: "Druid.gg Server (idle) - join to start"
-        DRUID_COLDSTARTER_VAR_START_ON_UNKNOWN_PACKET: "yes"
-        DRUID_COLDSTARTER_VAR_STEAM_APP_ID: "251570"
-      command:
-      - druid-coldstarter
+      command: [/coldstart.wasm]
     - id: start
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
       expectedPorts:

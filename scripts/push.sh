@@ -18,6 +18,13 @@ DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-v0.1.283}"
 SCROLL_PUSH_CATEGORIES="${SCROLL_PUSH_CATEGORIES:-1}"
 SCROLL_PUSH_ARTIFACTS="${SCROLL_PUSH_ARTIFACTS:-1}"
 SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
+# Production enables the migrated game tags in two batches after runwasi qualification.
+SCROLL_COLDSTARTER_STAGE="${SCROLL_COLDSTARTER_STAGE:-off}"
+SCROLL_COLDSTARTER_REFERENCES="${SCROLL_COLDSTARTER_REFERENCES:-}"
+case "$SCROLL_COLDSTARTER_STAGE" in
+  off|canary|all) ;;
+  *) echo "Invalid SCROLL_COLDSTARTER_STAGE: $SCROLL_COLDSTARTER_STAGE" >&2; exit 2 ;;
+esac
 SCROLL_PUSH_UI="${SCROLL_PUSH_UI:-1}"
 # Optional fixed substring of an artifact's source path, e.g. /minecraft/.
 SCROLL_PUSH_SOURCE_FILTER="${SCROLL_PUSH_SOURCE_FILTER:-}"
@@ -126,6 +133,29 @@ run() {
       ;;
   esac
 
+  local coldstarter_placeholder="" coldstarter_reference=""
+  if [[ "${command[2]:-}" != "category" && -f "$source/scroll.yaml" ]]; then
+    coldstarter_placeholder=$(sed -nE 's|^ +image: (artifacts\.druid\.gg/druid-team/coldstarter-[a-z0-9]+:scroll-build)$|\1|p' "$source/scroll.yaml")
+    if [[ -n "$coldstarter_placeholder" && "$SCROLL_PUSH_DRY_RUN" != "1" ]]; then
+      case "$SCROLL_COLDSTARTER_STAGE:$source" in
+        all:*|canary:*/minecraft/minecraft-vanilla/26.3|canary:*/rust/rust-vanilla/latest|canary:*/lgsm/arkserver) ;;
+        *) echo "Skipping Wasm Scroll $source during coldstarter stage $SCROLL_COLDSTARTER_STAGE"; return 0 ;;
+      esac
+      local game="${coldstarter_placeholder##*/coldstarter-}"
+      game="${game%:scroll-build}"
+      if [[ -z "$SCROLL_COLDSTARTER_REFERENCES" || ! -f "$SCROLL_COLDSTARTER_REFERENCES/$game" ]]; then
+        echo "Missing published Wasm image for $source ($game)" >&2
+        return 1
+      fi
+      coldstarter_reference=$(<"$SCROLL_COLDSTARTER_REFERENCES/$game")
+      local expected_image="$registry_prefix/coldstarter-$game"
+      if [[ ! "${coldstarter_reference#"$expected_image@"}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        echo "Invalid Wasm image digest reference for $source ($game)" >&2
+        return 1
+      fi
+    fi
+  fi
+
   # The catalog intentionally uses production refs. Retarget them here for
   # local Harbor, staging, or PR namespaces without changing every push line.
   for index in "${!command[@]}"; do
@@ -148,19 +178,31 @@ run() {
   fi
 
   if [[ "${command[1]:-}" == "push" && "${command[2]:-}" != "category" ]] &&
-    { [[ "$preserve_ui" == "1" ]] || [[ "$stage_ui" == "1" && -n "${command[3]:-}" ]]; }; then
+    { [[ "$preserve_ui" == "1" || -n "$coldstarter_reference" ]] || [[ "$stage_ui" == "1" && -n "${command[3]:-}" ]]; }; then
     local staged_root
     mkdir -p "$repo_root/.builds"
     staged_root="$(mktemp -d "$repo_root/.builds/stage-XXXXXX")"
     staged_dirs+=("$staged_root")
     if [[ "$preserve_ui" == "1" ]]; then
       go run ./scripts/stage-scroll-ui --preserve-ui "${command[3]}" "$staged_root/artifact"
+    elif [[ "$stage_ui" == "0" ]]; then
+      cp -R "${command[3]}" "$staged_root/artifact"
     else
       local ui_bundle="$repo_root/ui/dist/app.wasm"
       case "${command[3]}" in
         */minecraft/*) ui_bundle="$repo_root/ui-minecraft/dist/app.wasm" ;;
       esac
       go run ./scripts/stage-scroll-ui "${command[3]}" "$staged_root/artifact" "$ui_bundle"
+    fi
+    if [[ -n "$coldstarter_reference" ]]; then
+      local manifest="$staged_root/artifact/scroll.yaml"
+      local content
+      content=$(<"$manifest")
+      if [[ "$content" != *"$coldstarter_placeholder"* ]]; then
+        echo "Staging dropped the Wasm image reference for $source" >&2
+        return 1
+      fi
+      printf '%s\n' "${content//"$coldstarter_placeholder"/"$coldstarter_reference"}" > "$manifest"
     fi
     command[3]="$staged_root/artifact"
   fi
