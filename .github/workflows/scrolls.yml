@@ -94,7 +94,9 @@ jobs:
       - name: Validate catalog and UI
         run: ./scripts/validate_all_scrolls.sh && bash ./scripts/validate_ui_coverage.sh
       - name: Test catalog publication
-        run: bash ./scripts/tests/push-parallel.test.sh
+        run: |
+          go test ./scripts/stage-wasm-scroll
+          bash ./scripts/tests/push-parallel.test.sh
       - name: Push registry updates
         # Fork PRs validate without receiving registry credentials.
         if: >-

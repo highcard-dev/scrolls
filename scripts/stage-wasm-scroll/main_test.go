@@ -16,9 +16,16 @@ func TestStagePreservesGameAndUIPaths(t *testing.T) {
 		"scroll.yaml": `
 keepAlivePPM: 5
 chunks:
+- name: installer-generated-launcher
+  path: launcher
 - name: saves
   path: world
   skip_update: true
+  chunks:
+  - name: existing-saves
+    path: '*.dat'
+  - name: installer-generated-mods
+    path: mods
 - name: private-ui
   path: private
 commands:
@@ -59,5 +66,8 @@ ui:
 		if !strings.Contains(string(actual), expected) {
 			t.Fatalf("missing %q in %s", expected, actual)
 		}
+	}
+	if !strings.Contains(string(actual), "name: existing-saves") || strings.Contains(string(actual), "installer-generated-") {
+		t.Fatalf("expected only the chunks backed by files in the release bundle: %s", actual)
 	}
 }
