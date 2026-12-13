@@ -21,6 +21,8 @@ SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
 # Production enables the migrated game tags in two batches after runwasi qualification.
 SCROLL_COLDSTARTER_STAGE="${SCROLL_COLDSTARTER_STAGE:-off}"
 SCROLL_COLDSTARTER_REFERENCES="${SCROLL_COLDSTARTER_REFERENCES:-}"
+SCROLL_WASM_DRUID_BIN="${SCROLL_WASM_DRUID_BIN:-$DRUID_BIN}"
+SCROLL_WASM_STAGE_BIN="${SCROLL_WASM_STAGE_BIN:-}"
 case "$SCROLL_COLDSTARTER_STAGE" in
   off|canary|all) ;;
   *) echo "Invalid SCROLL_COLDSTARTER_STAGE: $SCROLL_COLDSTARTER_STAGE" >&2; exit 2 ;;
@@ -84,6 +86,9 @@ login_if_configured() {
   fi
   if [[ -n "$SCROLL_REGISTRY_USER" && -n "$SCROLL_REGISTRY_PASSWORD" ]]; then
     "$DRUID_BIN" login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
+    if [[ "$SCROLL_COLDSTARTER_STAGE" != "off" && "$SCROLL_WASM_DRUID_BIN" != "$DRUID_BIN" ]]; then
+      "$SCROLL_WASM_DRUID_BIN" login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
+    fi
   fi
 }
 
@@ -203,6 +208,21 @@ run() {
         return 1
       fi
       printf '%s\n' "${content//"$coldstarter_placeholder"/"$coldstarter_reference"}" > "$manifest"
+      local volume_size=""
+      for index in "${!command[@]}"; do
+        if [[ "${command[$index]}" == "--min-disk" ]]; then
+          volume_size="${command[$((index + 1))]}"
+          break
+        fi
+      done
+      # CS:GO has no catalog minimum disk annotation.
+      if [[ -n "$SCROLL_WASM_STAGE_BIN" ]]; then
+        "$SCROLL_WASM_STAGE_BIN" "$staged_root/artifact" "${volume_size:-10Gi}"
+      else
+        go run ./scripts/stage-wasm-scroll "$staged_root/artifact" "${volume_size:-10Gi}"
+      fi
+      "$SCROLL_WASM_DRUID_BIN" validate --strict "$staged_root/artifact"
+      command[0]="$SCROLL_WASM_DRUID_BIN"
     fi
     command[3]="$staged_root/artifact"
   fi

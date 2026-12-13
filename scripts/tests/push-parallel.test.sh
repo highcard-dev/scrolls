@@ -13,6 +13,8 @@ chmod +x "$fake_druid"
 mkdir -p "$tmp_dir/bin"
 cp "$repo_root/scripts/tests/fixtures/fake-stage-go.sh" "$tmp_dir/bin/go"
 chmod +x "$tmp_dir/bin/go"
+export SCROLL_WASM_STAGE_BIN="$tmp_dir/stage-wasm-scroll"
+(cd "$repo_root" && go build -o "$SCROLL_WASM_STAGE_BIN" ./scripts/stage-wasm-scroll)
 export PATH="$tmp_dir/bin:$PATH"
 export DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-test-runtime}"
 unset DRUID_SCROLL_RUNTIME_IMAGE DRUID_SCROLL_STEAMCMD_IMAGE
