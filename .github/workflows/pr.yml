@@ -10,3 +10,14 @@ jobs:
     secrets: inherit
     with:
       release: false
+  prebuild-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test idle deployment lifecycle and failure cleanup
+        run: bash scripts/tests/prebuild_lifecycle_test.sh
+      - name: Test publisher grant renewal and cleanup
+        run: python3 scripts/tests/prebuild_registry_test.py
+      - name: Verify in-job publication and fresh install
+        run: bash scripts/tests/prebuild.test.sh

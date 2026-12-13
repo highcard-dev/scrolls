@@ -5,13 +5,13 @@ CI builds the Scroll UI, validates the catalog, logs into the registry and runs
 and local seeding. Release runs update the existing repositories and tags,
 with category metadata pushed before Scroll artifacts.
 
-There are no Druid account credentials, Core/Auth API calls, publication
-snapshots, catalog registration calls or visibility changes. These repositories
-are already public and registered; CI only updates their OCI artifacts.
+Catalog publication uses the existing Harbor registry account to update the
+registered OCI repositories. The hosted Steam installer uses a separate Druid
+build account.
 
 ## Configuration
 
-Only two GitHub Actions secrets are required:
+Catalog publication uses two GitHub Actions secrets:
 
 - `SCROLL_REGISTRY_USER`
 - `SCROLL_REGISTRY_PASSWORD`
@@ -52,3 +52,34 @@ The Scroll UI still needs published Druid UI packages exporting
 Local unpublished packages do not prove that a clean CI build will pass.
 Registry updates themselves do not depend on Core publication APIs or a Druid
 account.
+
+## Build installed Steam Scrolls on Druid Cloud
+
+In GitHub Actions, open **Prebuild Steam Scrolls**, choose **Run workflow**,
+and enter a target such as `cs2server`. To start the same build from a terminal,
+run:
+
+```sh
+gh workflow run prebuild-lsm.yml --repo highcard-dev/scrolls --ref master -f targets=cs2server
+```
+
+Use a comma-separated list to select several games. The scheduled run uses
+`all-steam`. The build uses an idle Druid deployment to run the Scroll's
+`install` command. The game server stays stopped. The publisher runs
+`druid push` with the installed files and returns an immutable OCI digest.
+
+A second idle deployment opens that digest and verifies the installation.
+After verification succeeds, the workflow updates the existing prebuild tag.
+For CS2 this is `artifacts.druid.gg/druid-team/scroll-lgsm:cs2server-prebuild`.
+The Actions job summary records the digest for that run. A failed install or
+verification leaves the previous release tag available.
+
+Configure the repository variables `DRUID_PLATFORM_URL` and `DRUID_OPERATOR_URL`
+for the hosted platform. Set `DRUID_PREBUILD_API_KEY` as an Actions secret for
+the build owner. The owner needs capacity for the installer and permission to
+push to `druid-team`. Set `PREBUILD_PLAN` to select a specific eligible plan,
+or let the workflow select the least expensive eligible plan.
+
+A platform administrator issues the build key for the owner account. The
+provisioning procedure also covers rotation and revocation. [Issue a Druid
+Cloud build key](https://github.com/highcard-dev/monorepo/blob/master/apps/services/core/README.md#issue-a-druid-cloud-build-key)

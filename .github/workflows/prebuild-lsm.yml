@@ -3,20 +3,20 @@ on:
   workflow_dispatch:
     inputs:
       targets:
-        description: "one scroll, comma-separated scrolls, or all-steam"
+        description: "Druid Cloud targets (for example cs2server, arkserver,cs2server, or all-steam)"
         required: false
         default: "all-steam"
   schedule:
     - cron: "0 3 * * *"
 jobs:
   resolve-targets:
-    runs-on: [self-hosted, nauen]
+    runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.targets.outputs.targets }}
     env:
       SELECTED_TARGETS: ${{ github.event_name == 'workflow_dispatch' && inputs.targets || 'all-steam' }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: ">=1.22.3"
@@ -30,61 +30,42 @@ jobs:
 
   build-steam:
     needs: resolve-targets
-    runs-on: [self-hosted, nauen]
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
         target: ${{ fromJson(needs.resolve-targets.outputs.targets) }}
+    concurrency:
+      group: druid-cloud-prebuild-${{ matrix.target }}
+      cancel-in-progress: false
+    timeout-minutes: 240
     env:
-      DRUID_CLI_VERSION: v0.1.257
-      DRUID_RUNTIME_IMAGE: artifacts.druid.gg/druid-team/druid:v0.1.257
-      DRUID_STEAM_RUNTIME_IMAGE: artifacts.druid.gg/druid-team/druid:v0.1.257-steamcmd
-      PREBUILD_DOCKER_PLATFORM: linux/amd64
+      DRUID_PLATFORM_URL: ${{ vars.DRUID_PLATFORM_URL }}
+      DRUID_OPERATOR_URL: ${{ vars.DRUID_OPERATOR_URL }}
+      PREBUILD_PLAN: ${{ vars.PREBUILD_PLAN }}
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ">=1.22.3"
-      - name: Build scroll tree
-        run: make build-tree
-      - name: Get druid binary
-        uses: robinraju/release-downloader@v1.7
-        with:
-          repository: "highcard-dev/druid-cli"
-          tag: ${{ env.DRUID_CLI_VERSION }}
-          fileName: "druid"
-          token: ${{ secrets.GO_REPO_TOKEN }}
-      - name: Install druid
-        run: |
-          chmod +x druid
-          mv druid /usr/local/bin/druid
-      - name: Validate all scrolls
-        run: ./scripts/validate_all_scrolls.sh
-      - name: Login to Docker Hub
-        id: registry_login
-        continue-on-error: true
-        uses: docker/login-action@v3
-        with:
-          registry: artifacts.druid.gg
-          username: ${{ secrets.IMAGE_REGISTRY_USER }}
-          password: ${{ secrets.IMAGE_REGISTRY_PASSWORD }}
-      - name: Check disk before prebuild
-        run: |
-          set -euo pipefail
-          df -h / "$GITHUB_WORKSPACE" /var/lib/docker 2>/dev/null || true
-          docker system df || true
-      - name: Prebuild and upload
-        continue-on-error: true
-        if: steps.registry_login.outcome == 'success'
-        run: ./scripts/prebuild/prebuild.sh "${{ matrix.target }}"
+      - uses: actions/checkout@v4
+      - name: Install Druid CLI v1.3.0
         env:
-          SCROLL_REGISTRY_HOST: ${{ secrets.SCROLL_REGISTRY_HOST }}
-          SCROLL_REGISTRY_USER: ${{ secrets.SCROLL_REGISTRY_USER }}
-          SCROLL_REGISTRY_PASSWORD: ${{ secrets.SCROLL_REGISTRY_PASSWORD }}
-      - name: Check disk after prebuild
-        if: always()
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          df -h / "$GITHUB_WORKSPACE" /var/lib/docker 2>/dev/null || true
-          docker system df || true
+          mkdir -p "$RUNNER_TEMP/druid-bin"
+          cd "$RUNNER_TEMP/druid-bin"
+          gh release download v1.3.0 --repo highcard-dev/druid-cli --pattern druid
+          echo 'f0e72d3324b6ea722508ea3dfb4f85effbe35ad3e6a8352724d642027ebcb3eb  druid' | sha256sum -c -
+          chmod +x druid
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Sign in
+        env:
+          DRUID_API_KEY: ${{ secrets.DRUID_PREBUILD_API_KEY }}
+        run: |
+          export DRUID_CREDENTIAL_FILE="$RUNNER_TEMP/druid-credential"
+          echo "DRUID_CREDENTIAL_FILE=$DRUID_CREDENTIAL_FILE" >> "$GITHUB_ENV"
+          : "${DRUID_PLATFORM_URL:?}" "${DRUID_OPERATOR_URL:?}" "${DRUID_API_KEY:?}"
+          printf '%s' "$DRUID_API_KEY" | druid login --api-key-stdin
+      - name: Install, publish and verify Scroll
+        env:
+          TARGET: ${{ matrix.target }}
+          DRUID_API_KEY: ${{ secrets.DRUID_PREBUILD_API_KEY }}
+        run: bash scripts/prebuild/prebuild.sh "$TARGET"
