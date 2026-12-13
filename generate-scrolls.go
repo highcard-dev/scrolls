@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
-	"unicode"
 
 	cp "github.com/otiai10/copy"
 
@@ -20,7 +19,6 @@ type TemplateVars struct {
 	Artifact           string
 	Version            string
 	VersionEscaped     string
-	ColdstarterImage   string
 	SteamImage         string
 	Artifacts          map[string]string
 	ArtifactsUnescaped map[string]string
@@ -81,29 +79,11 @@ func main() {
 			return strings.Split(s, sep)
 		},
 		"upper": strings.ToUpper,
-		"env": func(value string) string {
-			var out strings.Builder
-			for i, r := range value {
-				if i > 0 && unicode.IsUpper(r) {
-					out.WriteByte('_')
-				}
-				if r == '-' || r == ' ' {
-					out.WriteByte('_')
-					continue
-				}
-				out.WriteRune(unicode.ToUpper(r))
-			}
-			return out.String()
-		},
 	}
 	scollYamltemplate, err := template.New(filepath.Base(scrollYamlTemplate)).Funcs(funcMap).ParseFiles(scrollYamlTemplate)
 	// Capture any error
 	if err != nil {
 		log.Fatalln(err)
-	}
-	coldstarterImage := os.Getenv("DRUID_COLDSTARTER_IMAGE")
-	if coldstarterImage == "" {
-		coldstarterImage = "artifacts.druid.gg/druid-team/druid:v0.1.256"
 	}
 	steamImage := os.Getenv("DRUID_STEAM_RUNTIME_IMAGE")
 	if steamImage == "" {
@@ -117,7 +97,6 @@ func main() {
 		templateVars.Artifact = artifact
 		templateVars.Version = version
 		templateVars.VersionEscaped = strings.Replace(version, ".", "-", -1)
-		templateVars.ColdstarterImage = coldstarterImage
 		templateVars.SteamImage = steamImage
 		templateVars.Artifacts = GetArtifactsAbove(version, artifacts, true)
 		templateVars.ArtifactsUnescaped = GetArtifactsAbove(version, artifacts, false)
@@ -152,7 +131,6 @@ func main() {
 		scollYamltemplate.Execute(outputFile, templateVars)
 
 		cp.Copy(buildPath+"/data", dir+"/data")
-		cp.Copy(buildPath+"/packet_handler", dir+"/packet_handler")
 
 		cp.Copy(buildPath+"/update", dir+"/update")
 		//copy metadata, this might copy nothing

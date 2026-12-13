@@ -18,35 +18,6 @@ commands:
     - install
     run: persistent
     procedures:
-    - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      expectedPorts:
-      - name: main
-        keepAliveTraffic: 3mb/30m
-      - name: query
-        keepAliveTraffic: 3mb/30m
-      - name: rustplus
-        keepAliveTraffic: 3mb/30m
-      - name: rcon
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "generic"
-        DRUID_PORT_QUERY_COLDSTARTER: "packet_handler/query.lua"
-        DRUID_PORT_RUSTPLUS_COLDSTARTER: "generic"
-        DRUID_PORT_RCON_COLDSTARTER: "generic"
-        DRUID_COLDSTARTER_VAR_GAME_NAME: "Rust"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_FOLDER: "rust"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_ID: "0"
-        DRUID_COLDSTARTER_VAR_MAP_NAME: "Procedual Map"
-        DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: "Druid Gameserver (idle) - Start server by joining"
-        DRUID_COLDSTARTER_VAR_GAME_VERSION: "1337"
-        DRUID_COLDSTARTER_VAR_GAME_KEYWORDS: "mp0,cp0,ptrak,qp0,$r?,v2592,born0,gmrust,cs1337420"
-      command:
-      - druid-coldstarter
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
       mounts:
       - path: "/server"

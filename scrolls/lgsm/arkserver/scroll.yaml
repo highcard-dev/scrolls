@@ -61,31 +61,6 @@ commands:
     - start
     run: persistent
     procedures:
-    - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      expectedPorts:
-      - name: query
-        keepAliveTraffic: 6mb/30m
-      - name: main
-        keepAliveTraffic: 6mb/30m
-      - name: rcon
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_QUERY_COLDSTARTER: "packet_handler/query.lua"
-        DRUID_COLDSTARTER_VAR_GAME_NAME: "ARK: Survival Evolved"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_FOLDER: "ark_survival_evolved"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_ID: "0"
-        DRUID_COLDSTARTER_VAR_MAP_NAME: "server idle"
-        DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: "Druid.gg Server (idle) - join to start"
-        DRUID_COLDSTARTER_VAR_STEAM_APP_ID: "346110"
-        DRUID_PORT_MAIN_COLDSTARTER: "generic"
-        DRUID_PORT_RCON_COLDSTARTER: "generic"
-      command:
-      - druid-coldstarter
     - id: start
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
       expectedPorts:

@@ -17,20 +17,6 @@ commands:
     - start
     run: persistent
     procedures:
-    - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      expectedPorts:
-      - name: main
-        keepAliveTraffic: 6mb/30m
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "generic"
-      command:
-      - druid-coldstarter
     - id: start
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
       expectedPorts:

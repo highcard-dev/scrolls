@@ -30,13 +30,16 @@ func TestParsePortsSupportsDynamicPorts(t *testing.T) {
 	}
 }
 
-func TestGeneratedARKHandsRCONToRuntimeServer(t *testing.T) {
+func TestGeneratedARKServesGamePortsDirectly(t *testing.T) {
 	scroll := readGeneratedScroll(t, "scrolls/lgsm/arkserver/scroll.yaml")
 	console := scroll.Commands["console"]
-	for _, procedureID := range []string{"coldstart", "start"} {
-		procedure := findGeneratedProcedure(t, console.Procedures, procedureID)
-		if !hasGeneratedExpectedPort(procedure.ExpectedPorts, "rcon") {
-			t.Fatalf("%s expectedPorts = %#v, want rcon", procedureID, procedure.ExpectedPorts)
+	if len(console.Procedures) != 1 {
+		t.Fatalf("console procedures = %#v, want the game server only", console.Procedures)
+	}
+	server := findGeneratedProcedure(t, console.Procedures, "start")
+	for _, port := range []string{"main", "query", "rcon"} {
+		if !hasGeneratedExpectedPort(server.ExpectedPorts, port) {
+			t.Errorf("game server expectedPorts = %#v, missing %s", server.ExpectedPorts, port)
 		}
 	}
 }

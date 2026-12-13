@@ -23,30 +23,6 @@ commands:
     - start
     run: persistent
     procedures:
-    - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      expectedPorts:
-      - name: main
-        keepAliveTraffic: 6mb/30m
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "packet_handler/query.lua"
-        DRUID_COLDSTARTER_VAR_GAME_NAME: "Idle Druid Server"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_FOLDER: "garrysmod"
-        DRUID_COLDSTARTER_VAR_GAME_STEAM_ID: "0"
-        DRUID_COLDSTARTER_VAR_MAP_NAME: "server idle"
-        DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: "Druid.gg Server (idle) - join to start"
-        DRUID_COLDSTARTER_VAR_GAME_KEYWORDS: " ver:250717"
-        DRUID_COLDSTARTER_VAR_GAME_VERSION: "2025.03.26"
-        DRUID_COLDSTARTER_VAR_GAME_VERSION_PREFIX: "01"
-        DRUID_COLDSTARTER_VAR_START_ON_UNKNOWN_PACKET: "yes"
-        DRUID_COLDSTARTER_VAR_STEAM_APP_ID: "4000"
-      command:
-      - druid-coldstarter
     - id: start
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
       expectedPorts:

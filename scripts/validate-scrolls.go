@@ -31,7 +31,7 @@ func main() {
 	}
 	for _, file := range files {
 		fmt.Printf("Validating %s\n", filepath.Dir(file))
-		if err := validateScroll(file, shouldValidateColdstarterFiles(file)); err != nil {
+		if err := validateScroll(file); err != nil {
 			fail(fmt.Errorf("%s: %w", file, err))
 		}
 	}
@@ -81,7 +81,7 @@ func findScrollFiles(root string) ([]string, error) {
 	return files, err
 }
 
-func validateScroll(file string, validateColdstarterFiles bool) error {
+func validateScroll(file string) error {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
@@ -116,7 +116,7 @@ func validateScroll(file string, validateColdstarterFiles bool) error {
 		if !ok {
 			return fmt.Errorf("command %s must be an object", commandName)
 		}
-		if err := validateCommand(filepath.Dir(file), commandName, command, commandNames, portNames, validateColdstarterFiles); err != nil {
+		if err := validateCommand(commandName, command, commandNames, portNames); err != nil {
 			return err
 		}
 	}
@@ -172,7 +172,7 @@ func validatePorts(raw any) (map[string]bool, error) {
 	return names, nil
 }
 
-func validateCommand(root string, name string, command map[string]any, commandNames map[string]bool, portNames map[string]bool, validateColdstarterFiles bool) error {
+func validateCommand(name string, command map[string]any, commandNames map[string]bool, portNames map[string]bool) error {
 	run := optionalString(command["run"])
 	if run != "" && run != "always" && run != "once" && run != "restart" && run != "persistent" {
 		return fmt.Errorf("command %s has unsupported run mode %q", name, run)
@@ -195,35 +195,33 @@ func validateCommand(root string, name string, command map[string]any, commandNa
 		if !ok {
 			return fmt.Errorf("command %s procedure %d must be an object", name, index)
 		}
-		if err := validateProcedure(root, name, index, procedure, portNames, validateColdstarterFiles); err != nil {
+		if err := validateProcedure(name, index, procedure, portNames); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateProcedure(root string, command string, index int, procedure map[string]any, portNames map[string]bool, validateColdstarterFiles bool) error {
+func validateProcedure(command string, index int, procedure map[string]any, portNames map[string]bool) error {
 	prefix := fmt.Sprintf("command %s procedure %d", command, index)
 	if mode := optionalString(procedure["mode"]); mode != "" && mode != "container" && mode != "exec" && mode != "signal" {
 		return fmt.Errorf("%s has unsupported mode %q", prefix, mode)
 	}
+	if args, err := asStringList(procedure["command"]); err == nil {
+		for _, arg := range args {
+			if filepath.Base(arg) == "druid-coldstarter" {
+				return fmt.Errorf("%s must start the service directly after coldstarter retirement", prefix)
+			}
+		}
+	}
 	if env, ok := asStringMap(procedure["env"]); ok {
-		for key, value := range env {
+		for key := range env {
 			if !envNamePattern.MatchString(key) {
 				return fmt.Errorf("%s env key %q is not uppercase snake case", prefix, key)
 			}
-			if strings.HasPrefix(key, "DRUID_PORT_") && strings.HasSuffix(key, "_COLDSTARTER") {
-				if value == "generic" {
-					continue
-				}
-				if filepath.IsAbs(value) || strings.Contains(value, "..") {
-					return fmt.Errorf("%s coldstarter handler %q must be a safe relative path", prefix, value)
-				}
-				if validateColdstarterFiles {
-					if _, err := os.Stat(filepath.Join(root, value)); err != nil {
-						return fmt.Errorf("%s coldstarter handler %q does not exist", prefix, value)
-					}
-				}
+			if key == "DRUID_COLDSTARTER" || strings.HasPrefix(key, "DRUID_COLDSTARTER_VAR_") ||
+				(strings.HasPrefix(key, "DRUID_PORT_") && strings.HasSuffix(key, "_COLDSTARTER")) {
+				return fmt.Errorf("%s configures the retired coldstarter through %s", prefix, key)
 			}
 		}
 	}
@@ -249,10 +247,6 @@ func validateProcedure(root string, command string, index int, procedure map[str
 		return fmt.Errorf("%s expectedPorts must be a list", prefix)
 	}
 	return nil
-}
-
-func shouldValidateColdstarterFiles(file string) bool {
-	return true
 }
 
 func requiredString(values map[string]any, key string) string {
