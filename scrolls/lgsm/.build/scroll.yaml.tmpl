@@ -5,7 +5,7 @@ app_version: {{ .Version }}
 keepAlivePPM: {{ or .Vars.ppm 5 }}
 {{- if .ChunksYaml }}
 {{ .ChunksYaml }}{{- end }}
-{{- $queryPort := or .Vars.lua_query_port "query" }}
+{{- $queryPort := or .Vars.steam_query_port "query" }}
 {{- if .Ports }}
 ports:
 {{- range .Ports }}
@@ -27,9 +27,10 @@ commands:
     run: persistent
     procedures:
     - id: coldstart
+      runtime: wasmtime
       image: {{ .ColdstarterImage }}
       expectedPorts:
-{{- if .Vars.lua_query_game_name }}
+{{- if .Vars.steam_query_game_name }}
       - name: {{ $queryPort }}
         keepAliveTraffic: {{ $keepAliveTraffic }}
 {{- end }}
@@ -51,57 +52,19 @@ commands:
 {{- if .Vars.rcon_port }}
       - name: rcon
 {{- end }}
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
+{{- if .Vars.steam_query_game_name }}
       env:
-        DRUID_ROOT: "/runtime"
-{{- if .Vars.lua_query_game_name }}
-        DRUID_PORT_{{ upper $queryPort }}_COLDSTARTER: "packet_handler/query.lua"
-        DRUID_COLDSTARTER_VAR_{{ env "GameName" }}: "{{ .Vars.lua_query_game_name }}"
-        DRUID_COLDSTARTER_VAR_{{ env "GameSteamFolder" }}: "{{ .Vars.lua_query_folder }}"
-        DRUID_COLDSTARTER_VAR_{{ env "GameSteamId" }}: "0"
-        DRUID_COLDSTARTER_VAR_{{ env "MapName" }}: "{{ .Vars.lua_query_map }}"
-        DRUID_COLDSTARTER_VAR_{{ env "ServerListName" }}: "{{ .Vars.lua_query_servername }}"
-{{- if .Vars.lua_query_keywords }}
-        DRUID_COLDSTARTER_VAR_{{ env "GameKeywords" }}: "{{ .Vars.lua_query_keywords }}"
-{{- end }}
-{{- if .Vars.lua_query_version }}
-        DRUID_COLDSTARTER_VAR_{{ env "GameVersion" }}: "{{ .Vars.lua_query_version }}"
-{{- end }}
-{{- if .Vars.lua_query_version_prefix }}
-        DRUID_COLDSTARTER_VAR_{{ env "GameVersionPrefix" }}: "{{ .Vars.lua_query_version_prefix }}"
-{{- end }}
-{{- if .Vars.lua_query_start_on_unknown_packet }}
-        DRUID_COLDSTARTER_VAR_{{ env "StartOnUnknownPacket" }}: "{{ .Vars.lua_query_start_on_unknown_packet }}"
-{{- end }}
-{{- if .Vars.lua_steam_app_id }}
-        DRUID_COLDSTARTER_VAR_{{ env "SteamAppId" }}: "{{ .Vars.lua_steam_app_id }}"
+        DRUID_COLDSTARTER_VAR_MAP_NAME: {{ printf "%q" .Vars.steam_query_map }}
+        DRUID_COLDSTARTER_VAR_SERVER_LIST_NAME: {{ printf "%q" .Vars.steam_query_servername }}
+{{- if .Vars.steam_query_keywords }}
+        DRUID_COLDSTARTER_VAR_GAME_KEYWORDS: {{ printf "%q" .Vars.steam_query_keywords }}
 {{- end }}
 {{- end }}
-{{- if and .Vars.main_port_protocol (not (and .Vars.lua_query_game_name (eq $queryPort "main"))) }}
-        DRUID_PORT_MAIN_COLDSTARTER: "generic"
-{{- end }}
-{{- if .Vars.rcon_port }}
-        DRUID_PORT_RCON_COLDSTARTER: "generic"
-{{- end }}
-{{- if .Vars.extra_expected_keepalive_ports }}
-{{- range split ";" .Vars.extra_expected_keepalive_ports }}
-        DRUID_PORT_{{ upper . }}_COLDSTARTER: "generic"
-{{- end }}
-{{- end }}
-{{- if .Vars.extra_expected_ports }}
-{{- range split ";" .Vars.extra_expected_ports }}
-        DRUID_PORT_{{ upper . }}_COLDSTARTER: "generic"
-{{- end }}
-{{- end }}
-      command:
-      - druid-coldstarter
+      command: [/coldstart.wasm]
     - id: start
       image: {{ .SteamImage }}
       expectedPorts:
-{{- if .Vars.lua_query_game_name }}
+{{- if .Vars.steam_query_game_name }}
       - name: {{ $queryPort }}
         keepAliveTraffic: {{ $keepAliveTraffic }}
 {{- end }}

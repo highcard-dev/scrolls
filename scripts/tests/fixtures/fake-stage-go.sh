@@ -13,3 +13,4 @@ case "$3" in
 esac
 printf '%s|%s\n' "$3" "$5" >> "$FAKE_DRUID_STATE_DIR/staging.log"
 mkdir -p "$4"
+cp "$3/scroll.yaml" "$4/scroll.yaml"

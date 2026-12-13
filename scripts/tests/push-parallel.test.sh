@@ -13,9 +13,19 @@ chmod +x "$fake_druid"
 mkdir -p "$tmp_dir/bin"
 cp "$repo_root/scripts/tests/fixtures/fake-stage-go.sh" "$tmp_dir/bin/go"
 chmod +x "$tmp_dir/bin/go"
+export SCROLL_WASM_STAGE_BIN="$tmp_dir/stage-wasm-scroll"
+(cd "$repo_root" && go build -o "$SCROLL_WASM_STAGE_BIN" ./scripts/stage-wasm-scroll)
 export PATH="$tmp_dir/bin:$PATH"
 export DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-test-runtime}"
 unset DRUID_SCROLL_RUNTIME_IMAGE DRUID_SCROLL_STEAMCMD_IMAGE
+export SCROLL_COLDSTARTER_STAGE=all
+export SCROLL_COLDSTARTER_REFERENCES="$tmp_dir/coldstarter-references"
+mkdir -p "$SCROLL_COLDSTARTER_REFERENCES"
+for source in "$repo_root"/coldstarter/src/bin/*.rs; do
+  game=$(basename "$source" .rs)
+  printf 'artifacts.druid.gg/druid-team/coldstarter-%s@sha256:%064d\n' "$game" 1 > "$SCROLL_COLDSTARTER_REFERENCES/$game"
+done
+
 
 fail() {
   echo "FAIL: $*" >&2
@@ -232,5 +242,27 @@ SCROLL_PUSH_ARTIFACTS=1 \
   bash "$push_script" >"$tmp_dir/authored-staging.out"
 grep -q '/spacedruids/1.0.0|--preserve-ui' "$tmp_dir/state/staging.log" || \
   fail "disabling editor injection must not skip authored UI staging"
+
+reset_state
+DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEEP=0 \
+  SCROLL_COLDSTARTER_STAGE=off SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_SOURCE_FILTER=/lgsm/arkserver \
+  bash "$push_script" >"$tmp_dir/wasm-off.out"
+[[ ! -f "$tmp_dir/state/events.log" ]] || fail "off must leave existing WASM catalog tags untouched"
+
+reset_state
+if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  SCROLL_COLDSTARTER_STAGE=canary SCROLL_PUSH_CATEGORIES=0 \
+  bash "$push_script" >"$tmp_dir/wasm-invalid.out" 2>"$tmp_dir/wasm-invalid.err"; then
+  fail "partial coldstarter publication must be rejected"
+fi
+[[ ! -f "$tmp_dir/state/events.log" ]] || fail "invalid cutover stage must not publish artifacts"
+
+reset_state
+if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEEP=0 \
+  SCROLL_COLDSTARTER_REFERENCES="$tmp_dir/empty" SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_SOURCE_FILTER=/lgsm/arkserver \
+  bash "$push_script" >"$tmp_dir/wasm-missing.out" 2>"$tmp_dir/wasm-missing.err"; then
+  fail "a catalog push must fail if the required Wasm image has no published digest"
+fi
+[[ ! -f "$tmp_dir/state/events.log" ]] || fail "no Scroll may be pushed with an unresolved Wasm image"
 
 echo "push parallelism tests passed ($expected_categories categories, $expected_artifacts artifacts)"

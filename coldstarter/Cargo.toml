@@ -1,0 +1,12 @@
+[package]
+name = "druid-game-coldstarters"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.91"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

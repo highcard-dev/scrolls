@@ -18,19 +18,12 @@ commands:
     run: persistent
     procedures:
     - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
+      runtime: wasmtime
+      image: artifacts.druid.gg/druid-team/coldstarter-pwserver:scroll-build
       expectedPorts:
       - name: main
         keepAliveTraffic: 6mb/30m
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "generic"
-      command:
-      - druid-coldstarter
+      command: [/coldstart.wasm]
     - id: start
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
       expectedPorts:

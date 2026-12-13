@@ -36,7 +36,16 @@ jobs:
         run: npm ci && npm test && npm run type-check && npm run build
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown,wasm32-wasip2
+      - name: Build and test per-game coldstarters
+        run: |
+          cargo fmt --manifest-path coldstarter/Cargo.toml --check
+          cargo test --manifest-path coldstarter/Cargo.toml --locked
+          cargo build --manifest-path coldstarter/Cargo.toml --locked --release --target wasm32-wasip2 --bins
+      - uses: docker/setup-buildx-action@v3
+        if: >-
+          (inputs.release && vars.SCROLL_COLDSTARTER_STAGE != '' && vars.SCROLL_COLDSTARTER_STAGE != 'off') ||
+          (!inputs.release && vars.SCROLL_WASM_RUNTIME_IMAGE != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
       - name: Build and test Minecraft Rust UI
         working-directory: ui-minecraft
         run: |
@@ -101,6 +110,9 @@ jobs:
           SCROLL_PUSH_CATEGORIES: ${{ inputs.release && '1' || '0' }}
           DRUID_SCROLL_RUNTIME_IMAGE: ${{ vars.DRUID_SCROLL_RUNTIME_IMAGE }}
           DRUID_SCROLL_STEAMCMD_IMAGE: ${{ vars.DRUID_SCROLL_STEAMCMD_IMAGE }}
+          SCROLL_COLDSTARTER_STAGE: ${{ inputs.release && (vars.SCROLL_COLDSTARTER_STAGE || 'off') || (vars.SCROLL_WASM_RUNTIME_IMAGE != '' && 'all' || 'off') }}
+          SCROLL_WASM_RUNTIME_IMAGE: ${{ vars.SCROLL_WASM_RUNTIME_IMAGE }}
+          SCROLL_COLDSTARTER_REFERENCES: ${{ runner.temp }}/coldstarter-references
         run: |
           set -euo pipefail
           : "${SCROLL_REGISTRY_USER:?Set the SCROLL_REGISTRY_USER secret}"
@@ -109,5 +121,20 @@ jobs:
             export SCROLL_TAG_SUFFIX="-pr${{ github.event.pull_request.number }}"
           else
             : "${SCROLL_DEMO_REGISTRY_NAMESPACE:?Set SPACEDRUIDS_REGISTRY_NAMESPACE to the demo account private project}"
+          fi
+          if [[ "$SCROLL_COLDSTARTER_STAGE" != "off" ]]; then
+            printf '%s' "$SCROLL_REGISTRY_PASSWORD" | docker login "$SCROLL_REGISTRY_HOST" --username "$SCROLL_REGISTRY_USER" --password-stdin
+            if [[ ! "$SCROLL_WASM_RUNTIME_IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]; then
+              echo "Set SCROLL_WASM_RUNTIME_IMAGE to the digest-pinned Druid runtime image qualified with runwasi." >&2
+              exit 1
+            fi
+            publisher="$(docker create "$SCROLL_WASM_RUNTIME_IMAGE")"
+            trap 'docker rm "$publisher" >/dev/null' EXIT
+            export SCROLL_WASM_DRUID_BIN="$RUNNER_TEMP/druid-wasm"
+            docker cp "$publisher:/usr/bin/druid" "$SCROLL_WASM_DRUID_BIN"
+            chmod +x "$SCROLL_WASM_DRUID_BIN"
+            export SCROLL_WASM_STAGE_BIN="$RUNNER_TEMP/stage-wasm-scroll"
+            go build -o "$SCROLL_WASM_STAGE_BIN" ./scripts/stage-wasm-scroll
+            bash coldstarter/publish.sh "$SCROLL_REGISTRY_HOST/$SCROLL_REGISTRY_NAMESPACE" "$GITHUB_SHA" "$SCROLL_COLDSTARTER_REFERENCES"
           fi
           bash ./scripts/push.sh

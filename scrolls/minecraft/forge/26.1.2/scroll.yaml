@@ -16,21 +16,13 @@ commands:
     run: restart
     procedures:
     - id: coldstart
-      image: artifacts.druid.gg/druid-team/druid:v0.1.256
+      runtime: wasmtime
+      image: artifacts.druid.gg/druid-team/coldstarter-minecraft:scroll-build
       expectedPorts:
       - name: main
         keepAliveTraffic: 1mb/5m
       - name: rcon
-      mounts:
-      - path: "/runtime"
-        sub_path: "."
-      working_dir: "/runtime"
-      env:
-        DRUID_ROOT: "/runtime"
-        DRUID_PORT_MAIN_COLDSTARTER: "packet_handler/minecraft.lua"
-        DRUID_PORT_RCON_COLDSTARTER: "generic"
-      command:
-      - druid-coldstarter
+      command: [/coldstart.wasm]
     - image: alpine:3.20
       mounts:
       - path: "/server"
