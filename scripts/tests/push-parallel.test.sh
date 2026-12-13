@@ -250,14 +250,12 @@ DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEEP=0
 [[ ! -f "$tmp_dir/state/events.log" ]] || fail "off must leave existing WASM catalog tags untouched"
 
 reset_state
-DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEEP=0 \
-  SCROLL_COLDSTARTER_STAGE=canary SCROLL_PUSH_UI=0 SCROLL_PUSH_CATEGORIES=0 \
-  bash "$push_script" >"$tmp_dir/wasm-canary.out"
-assert_equals 3 "$(wc -l < "$tmp_dir/state/published-coldstarters.log" | tr -d '[:space:]')" \
-  "the canary stage must pin exactly the ARK, Minecraft and Rust digests"
-for game in arkserver minecraft rust; do
-  grep -q "coldstarter-$game@sha256:" "$tmp_dir/state/published-coldstarters.log" || fail "missing canary image $game"
-done
+if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  SCROLL_COLDSTARTER_STAGE=canary SCROLL_PUSH_CATEGORIES=0 \
+  bash "$push_script" >"$tmp_dir/wasm-invalid.out" 2>"$tmp_dir/wasm-invalid.err"; then
+  fail "partial coldstarter publication must be rejected"
+fi
+[[ ! -f "$tmp_dir/state/events.log" ]] || fail "invalid cutover stage must not publish artifacts"
 
 reset_state
 if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEEP=0 \

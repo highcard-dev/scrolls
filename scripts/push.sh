@@ -18,13 +18,13 @@ DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-v0.1.283}"
 SCROLL_PUSH_CATEGORIES="${SCROLL_PUSH_CATEGORIES:-1}"
 SCROLL_PUSH_ARTIFACTS="${SCROLL_PUSH_ARTIFACTS:-1}"
 SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
-# Production enables the migrated game tags in two batches after runwasi qualification.
+# Publication remains closed until the Wasm worker cutover is ready.
 SCROLL_COLDSTARTER_STAGE="${SCROLL_COLDSTARTER_STAGE:-off}"
 SCROLL_COLDSTARTER_REFERENCES="${SCROLL_COLDSTARTER_REFERENCES:-}"
 SCROLL_WASM_DRUID_BIN="${SCROLL_WASM_DRUID_BIN:-$DRUID_BIN}"
 SCROLL_WASM_STAGE_BIN="${SCROLL_WASM_STAGE_BIN:-}"
 case "$SCROLL_COLDSTARTER_STAGE" in
-  off|canary|all) ;;
+  off|all) ;;
   *) echo "Invalid SCROLL_COLDSTARTER_STAGE: $SCROLL_COLDSTARTER_STAGE" >&2; exit 2 ;;
 esac
 SCROLL_PUSH_UI="${SCROLL_PUSH_UI:-1}"
@@ -142,10 +142,10 @@ run() {
   if [[ "${command[2]:-}" != "category" && -f "$source/scroll.yaml" ]]; then
     coldstarter_placeholder=$(sed -nE 's|^ +image: (artifacts\.druid\.gg/druid-team/coldstarter-[a-z0-9]+:scroll-build)$|\1|p' "$source/scroll.yaml")
     if [[ -n "$coldstarter_placeholder" && "$SCROLL_PUSH_DRY_RUN" != "1" ]]; then
-      case "$SCROLL_COLDSTARTER_STAGE:$source" in
-        all:*|canary:*/minecraft/minecraft-vanilla/26.3|canary:*/rust/rust-vanilla/latest|canary:*/lgsm/arkserver) ;;
-        *) echo "Skipping Wasm Scroll $source during coldstarter stage $SCROLL_COLDSTARTER_STAGE"; return 0 ;;
-      esac
+      if [[ "$SCROLL_COLDSTARTER_STAGE" == "off" ]]; then
+        echo "Publication is closed for Wasm Scroll $source"
+        return 0
+      fi
       local game="${coldstarter_placeholder##*/coldstarter-}"
       game="${game%:scroll-build}"
       if [[ -z "$SCROLL_COLDSTARTER_REFERENCES" || ! -f "$SCROLL_COLDSTARTER_REFERENCES/$game" ]]; then
