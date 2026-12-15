@@ -16,6 +16,10 @@ Only two GitHub Actions secrets are required:
 - `SCROLL_REGISTRY_USER`
 - `SCROLL_REGISTRY_PASSWORD`
 
+Set `SCROLL_WASM_RUNTIME_IMAGE` to a digest-pinned Druid runtime image for preview, release and Steam prebuild publication. The runner must be able to pull it. CI extracts /usr/bin/druid and checks its Scroll module version against go.mod before any pushes. The runtime binary supports registry login and category pushes.
+
+Review volume contents before publishing. Omitted `chunks` includes the whole volume, including hidden files. Use `chunks: []` for an empty volume or list the files to include.
+
 Optional repository variables override the existing defaults:
 
 | Variable | Default |
@@ -24,12 +28,11 @@ Optional repository variables override the existing defaults:
 | `SCROLL_REGISTRY_NAMESPACE` | `druid-team` |
 | `SCROLL_PREVIEW_NAMESPACE` | `druid-team-experimental` |
 | `SCROLL_REGISTRY_RUNTIME_NAMESPACE` | Release namespace |
-| `DRUID_CLI_VERSION` | `v0.1.257` |
+| `DRUID_CLI_VERSION` | `v0.1.283` |
 
-`DRUID_CLI_VERSION` selects the released CLI and default runtime image tag.
+`DRUID_CLI_VERSION` selects the default game runtime image tag.
 `DRUID_SCROLL_RUNTIME_IMAGE` and `DRUID_SCROLL_STEAMCMD_IMAGE` can override the
-runtime image references independently. CI downloads the CLI release binary;
-it does not check out or build CLI source.
+runtime image references independently.
 
 Same-repository PRs push preview tags suffixed with `-pr<number>` into the
 preview namespace without changing release tags or category metadata. Fork

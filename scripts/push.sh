@@ -21,7 +21,6 @@ SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
 # Publication remains closed until the Wasm worker cutover is ready.
 SCROLL_COLDSTARTER_STAGE="${SCROLL_COLDSTARTER_STAGE:-off}"
 SCROLL_COLDSTARTER_REFERENCES="${SCROLL_COLDSTARTER_REFERENCES:-}"
-SCROLL_WASM_DRUID_BIN="${SCROLL_WASM_DRUID_BIN:-$DRUID_BIN}"
 SCROLL_WASM_STAGE_BIN="${SCROLL_WASM_STAGE_BIN:-}"
 case "$SCROLL_COLDSTARTER_STAGE" in
   off|all) ;;
@@ -86,9 +85,6 @@ login_if_configured() {
   fi
   if [[ -n "$SCROLL_REGISTRY_USER" && -n "$SCROLL_REGISTRY_PASSWORD" ]]; then
     "$DRUID_BIN" login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
-    if [[ "$SCROLL_COLDSTARTER_STAGE" != "off" && "$SCROLL_WASM_DRUID_BIN" != "$DRUID_BIN" ]]; then
-      "$SCROLL_WASM_DRUID_BIN" login --host "$registry_host" --user "$SCROLL_REGISTRY_USER" --password "$SCROLL_REGISTRY_PASSWORD"
-    fi
   fi
 }
 
@@ -221,8 +217,7 @@ run() {
       else
         go run ./scripts/stage-wasm-scroll "$staged_root/artifact" "${volume_size:-10Gi}"
       fi
-      "$SCROLL_WASM_DRUID_BIN" validate --strict "$staged_root/artifact"
-      command[0]="$SCROLL_WASM_DRUID_BIN"
+      "$DRUID_BIN" validate --strict "$staged_root/artifact"
     fi
     command[3]="$staged_root/artifact"
   fi

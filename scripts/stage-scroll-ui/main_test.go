@@ -147,7 +147,7 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	if string(stagedYAML) == "" || !contains(string(stagedYAML), "wasm: private/dist/app.wasm") {
 		t.Fatalf("staged yaml = %s", stagedYAML)
 	}
-	if !strings.Contains(string(stagedYAML), "wasm: public/dist/app.wasm") {
+	if !strings.Contains(string(stagedYAML), "public/dist/app.wasm") {
 		t.Fatal("Minecraft release is missing its default public declaration")
 	}
 	for _, name := range []string{"dist/app.wasm", "guest/Cargo.toml", "build.sh", "wit/client.wit"} {
@@ -164,12 +164,11 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	}
 	ui := stagedScroll["ui"].(map[string]any)
 	commands := stagedScroll["commands"].(map[string]any)
+	if ui["wasm"] != "private/dist/app.wasm" || ui["buildcommand"] != "build_ui_private" {
+		t.Fatalf("invalid UI: %#v", ui)
+	}
 	for _, scope := range []string{"private", "public"} {
-		declaration := ui[scope].(map[string]any)
-		if declaration["wasm"] != scope+"/dist/app.wasm" || declaration["buildcommand"] != "build_ui_"+scope {
-			t.Fatalf("incomplete declaration: %#v", declaration)
-		}
-		command := commands[declaration["buildcommand"].(string)].(map[string]any)
+		command := commands["build_ui_"+scope].(map[string]any)
 		procedure := command["procedures"].([]any)[0].(map[string]any)
 		if procedure["image"] != "rust:1.99-slim-bookworm" || !strings.Contains(fmt.Sprint(procedure["command"]), "sh ./build.sh") {
 			t.Fatalf("Rust build recipe missing: %#v", procedure)
@@ -229,7 +228,7 @@ func TestStagePreservesDeclaredPublicUI(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(source, "public", "custom"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	content := "name: fixture\ndesc: fixture\nversion: 1.0.0\napp_version: 1.20.4\ncommands: {}\nchunks:\n  - name: data\n    path: data\nui:\n  public:\n    wasm: public/custom/view.wasm\n"
+	content := "name: fixture\ndesc: fixture\nversion: 1.0.0\napp_version: 1.20.4\ncommands: {}\nchunks:\n  - name: data\n    path: data\nui:\n  assets: [public/custom/view.wasm]\n"
 	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}

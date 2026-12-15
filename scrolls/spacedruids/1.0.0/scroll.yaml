@@ -22,12 +22,9 @@ commands:
       - rustup target add wasm32-unknown-unknown && (command -v wasm-tools >/dev/null || cargo install --locked wasm-tools --version 1.262.0) && sh ./build.sh
 serve: start
 ui:
-  private:
-    buildcommand: build_ui
-    wasm: private/dist/app.wasm
-  public:
-    buildcommand: build_ui
-    wasm: public/dist/app.wasm
+  buildcommand: build_ui
+  wasm: private/dist/app.wasm
+  assets: [public/dist/app.wasm]
 chunks:
 - name: private-ui
   path: private

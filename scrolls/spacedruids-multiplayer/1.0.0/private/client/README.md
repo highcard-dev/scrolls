@@ -23,7 +23,7 @@ bun test game.test.ts server.test.ts
 bun server.ts
 ```
 
-The backend exposes `/ws`, `/health` and read-only `/highscores`. To test outside Druid, enter `ws://localhost:8080/ws` in the UI. In Druid, the server rewrites both documents with its assigned HTTP endpoint and uploads them using its existing `ui:publish` permission. This uploads artifacts only; it never creates or updates a Core public listing. Publication errors are logged and the endpoint can still be entered manually.
+The backend exposes `/ws`, `/health` and read-only `/highscores`. To test outside Druid, enter `ws://localhost:8080/ws` in the UI. In Druid, publish the built app with the owner account and enter the deployed WebSocket endpoint in the UI. The running game server has no publishing credentials.
 
 ## Demo rules and limits
 

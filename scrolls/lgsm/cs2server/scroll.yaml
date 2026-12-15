@@ -2,7 +2,6 @@ name: artifacts.druid.gg/druid-team/scroll-lgsm
 desc: cs2server
 version: 0.0.2
 app_version: cs2server
-keepAlivePPM: 5
 chunks:
   - name: install-lgsm
     path: install-lgsm.sh

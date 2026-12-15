@@ -14,7 +14,11 @@ func TestStagePreservesGameAndUIPaths(t *testing.T) {
 		"private/dist/app.wasm": "private guest",
 		"public/dist/app.wasm":  "public guest",
 		"scroll.yaml": `
-keepAlivePPM: 5
+
+name: example
+desc: Example
+version: 1.0.0
+app_version: "1"
 chunks:
 - name: installer-generated-launcher
   path: launcher
@@ -31,13 +35,14 @@ chunks:
 commands:
   start:
     procedures:
-    - mounts:
+    - image: alpine
+      mounts:
       - path: /server
       - path: /root
         sub_path: .
 ui:
-  private: {wasm: private/dist/app.wasm}
-  public: {wasm: public/dist/app.wasm}
+  wasm: private/dist/app.wasm
+  assets: [public/dist/app.wasm]
 `,
 	}
 	for name, content := range files {
@@ -67,7 +72,7 @@ ui:
 			t.Fatalf("missing %q in %s", expected, actual)
 		}
 	}
-	if !strings.Contains(string(actual), "name: existing-saves") || strings.Contains(string(actual), "installer-generated-") {
-		t.Fatalf("expected only the chunks backed by files in the release bundle: %s", actual)
+	if !strings.Contains(string(actual), "name: existing-saves") || !strings.Contains(string(actual), "installer-generated-") {
+		t.Fatalf("preserve declared chunks for the shared planner: %s", actual)
 	}
 }
