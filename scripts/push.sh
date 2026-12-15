@@ -17,7 +17,7 @@ SCROLL_REGISTRY_PASSWORD="${SCROLL_REGISTRY_PASSWORD:-}"
 DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-v0.1.283}"
 SCROLL_PUSH_CATEGORIES="${SCROLL_PUSH_CATEGORIES:-1}"
 SCROLL_PUSH_ARTIFACTS="${SCROLL_PUSH_ARTIFACTS:-1}"
-SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
+SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-2}"
 # Publication remains closed until the Wasm worker cutover is ready.
 SCROLL_COLDSTARTER_STAGE="${SCROLL_COLDSTARTER_STAGE:-off}"
 SCROLL_COLDSTARTER_REFERENCES="${SCROLL_COLDSTARTER_REFERENCES:-}"
@@ -62,8 +62,10 @@ trap cleanup_staged_dirs EXIT
 wait_for_oldest_push() {
   local pid="${push_pids[0]}"
 
-  if ! wait "$pid"; then
-    push_phase_failed=1
+  local result=0
+  wait "$pid" || result=$?
+  if ((result != 0 && push_phase_failed == 0)); then
+    push_phase_failed=$result
   fi
   push_pids=("${push_pids[@]:1}")
 }
@@ -226,11 +228,6 @@ run() {
       "$DRUID_BIN" validate --strict "$staged_root/artifact"
     fi
     command[3]="$staged_root/artifact"
-  fi
-
-  if ((SCROLL_PUSH_JOBS == 1)); then
-    publish_item "${command[@]}"
-    return
   fi
 
   publish_item "${command[@]}" &
@@ -402,16 +399,18 @@ login_if_configured
 
 if [[ "$SCROLL_PUSH_CATEGORIES" = "1" ]]; then
   push_release_categories
-  if ! wait_for_push_phase; then
+  wait_for_push_phase || {
+    result=$?
     echo "One or more category pushes failed." >&2
-    exit 1
-  fi
+    exit "$result"
+  }
 fi
 
 if [[ "$SCROLL_PUSH_ARTIFACTS" = "1" ]]; then
   push_release_artifacts
-  if ! wait_for_push_phase; then
+  wait_for_push_phase || {
+    result=$?
     echo "One or more artifact pushes failed." >&2
-    exit 1
-  fi
+    exit "$result"
+  }
 fi

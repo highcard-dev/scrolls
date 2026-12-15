@@ -53,7 +53,10 @@ namespace. Both reusable-workflow callers inherit the repository secrets.
 Run `bash scripts/tests/push-parallel.test.sh` and
 `bash scripts/validate_all_scrolls.sh` locally. Use `SCROLL_PUSH_DRY_RUN=1 bash
 scripts/push.sh` to inspect the catalog without registry writes. The push script
-retains its serial default, bounded parallel option and category barrier.
+runs up to two pushes concurrently in both previews and releases. Every category
+must succeed before any artifact is published. A failed phase waits for its
+workers and returns the first failure in launch order. For isolated tests,
+set `SCROLL_PUSH_JOBS` to a positive integer. All worker counts use the same queue.
 
 The existing Go tree generator, Scroll validator and UI staging helper remain:
 they generate or validate actual artifact content. The CI-only Go API publisher
