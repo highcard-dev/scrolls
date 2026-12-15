@@ -17,7 +17,7 @@ SCROLL_REGISTRY_PASSWORD="${SCROLL_REGISTRY_PASSWORD:-}"
 DRUID_CLI_VERSION="${DRUID_CLI_VERSION:-v0.1.283}"
 SCROLL_PUSH_CATEGORIES="${SCROLL_PUSH_CATEGORIES:-1}"
 SCROLL_PUSH_ARTIFACTS="${SCROLL_PUSH_ARTIFACTS:-1}"
-SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-1}"
+SCROLL_PUSH_JOBS="${SCROLL_PUSH_JOBS:-2}"
 # Publication remains closed until the Wasm worker cutover is ready.
 SCROLL_COLDSTARTER_STAGE="${SCROLL_COLDSTARTER_STAGE:-off}"
 SCROLL_COLDSTARTER_REFERENCES="${SCROLL_COLDSTARTER_REFERENCES:-}"
@@ -62,8 +62,10 @@ trap cleanup_staged_dirs EXIT
 wait_for_oldest_push() {
   local pid="${push_pids[0]}"
 
-  if ! wait "$pid"; then
-    push_phase_failed=1
+  local result=0
+  wait "$pid" || result=$?
+  if ((result != 0 && push_phase_failed == 0)); then
+    push_phase_failed=$result
   fi
   push_pids=("${push_pids[@]:1}")
 }
@@ -96,6 +98,26 @@ rewrite_registry_reference() {
   fi
   printf '%s' "${value//artifacts.druid.gg\/druid-team/$prefix}"
 }
+
+# The registry can explicitly reject a manifest before accepting it when
+# quota accounting is down. Keep the staged input and retry just that push.
+publish_item() (
+  local log delay status
+  log=$(mktemp)
+  trap 'rm -f -- "$log"' EXIT
+  for delay in 30 60 120 240 480 600 0; do
+    if "$@" 2>&1 | tee "$log"; then
+      return 0
+    else
+      status=$?
+    fi
+    if ((delay == 0)) || ! grep -Eq '^Error: PUT "[^"]+/manifests/[^"]+": response status code 503: denied: .*reason:quota accounting unavailable; retry later' "$log"; then
+      return "$status"
+    fi
+    echo "Registry quota accounting unavailable. Retrying this item in ${delay}s." >&2
+    sleep "$delay"
+  done
+)
 
 run() {
   local -a command=("$@")
@@ -208,12 +230,7 @@ run() {
     command[3]="$staged_root/artifact"
   fi
 
-  if ((SCROLL_PUSH_JOBS == 1)); then
-    "${command[@]}"
-    return
-  fi
-
-  "${command[@]}" &
+  publish_item "${command[@]}" &
   push_pids+=("$!")
   if ((${#push_pids[@]} >= SCROLL_PUSH_JOBS)); then
     wait_for_oldest_push
@@ -382,16 +399,18 @@ login_if_configured
 
 if [[ "$SCROLL_PUSH_CATEGORIES" = "1" ]]; then
   push_release_categories
-  if ! wait_for_push_phase; then
+  wait_for_push_phase || {
+    result=$?
     echo "One or more category pushes failed." >&2
-    exit 1
-  fi
+    exit "$result"
+  }
 fi
 
 if [[ "$SCROLL_PUSH_ARTIFACTS" = "1" ]]; then
   push_release_artifacts
-  if ! wait_for_push_phase; then
+  wait_for_push_phase || {
+    result=$?
     echo "One or more artifact pushes failed." >&2
-    exit 1
-  fi
+    exit "$result"
+  }
 fi

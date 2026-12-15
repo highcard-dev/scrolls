@@ -7,11 +7,25 @@ with category metadata pushed before Scroll artifacts.
 
 CI updates OCI artifacts for existing repositories without changing visibility or registering new catalog entries.
 
+If a manifest PUT returns HTTP 503 with the registry's explicit quota accounting
+retry message, the publisher repeats only that item from the same staged input.
+It waits 30, 60, 120, 240, 480 and 600 seconds between attempts. The registry
+still checks quota on every request. Persistent failures fail the job. Other
+errors, including a quota limit or a permission denial, receive no extra retries.
+
 ## Configuration
 
 Set the `DRUID_REGISTRY_CI_API_KEY` secret to a Druid API key scoped to the release, preview and SpaceDruids projects. The workflows use the registry username `druid`. Local callers supply `SCROLL_REGISTRY_USER` and `SCROLL_REGISTRY_PASSWORD`.
 
 Set `SCROLL_WASM_RUNTIME_IMAGE` to a digest-pinned Druid runtime image for preview, release and Steam prebuild publication. The runner must be able to pull it. CI extracts /usr/bin/druid and checks its Scroll module version against go.mod before any pushes. The runtime binary supports registry login and category pushes.
+
+For the Scroll v0.0.3 routing cutover, use the digest from the monorepo
+`build-images` job for `druid-team/druid:runtime-<commit>`. Verify it comes
+from the deployed routing revision. Set the repository variable to
+`artifacts.druid.gg/druid-team/druid@sha256:<digest>` before running preview CI.
+The released standalone CLI cannot publish categories. Keep the module check
+enabled for previews and releases. Rebuild old bundles with `internal` and
+`publicRoutes` before installing them on the new runtime.
 
 Review volume contents before publishing. Omitted `chunks` includes the whole volume, including hidden files. Use `chunks: []` for an empty volume or list the files to include.
 
@@ -39,7 +53,10 @@ namespace. Both reusable-workflow callers inherit the repository secrets.
 Run `bash scripts/tests/push-parallel.test.sh` and
 `bash scripts/validate_all_scrolls.sh` locally. Use `SCROLL_PUSH_DRY_RUN=1 bash
 scripts/push.sh` to inspect the catalog without registry writes. The push script
-retains its serial default, bounded parallel option and category barrier.
+runs up to two pushes concurrently in both previews and releases. Every category
+must succeed before any artifact is published. A failed phase waits for its
+workers and returns the first failure in launch order. For isolated tests,
+set `SCROLL_PUSH_JOBS` to a positive integer. All worker counts use the same queue.
 
 The existing Go tree generator, Scroll validator and UI staging helper remain:
 they generate or validate actual artifact content. The CI-only Go API publisher

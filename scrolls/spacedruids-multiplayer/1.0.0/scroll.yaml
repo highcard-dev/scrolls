@@ -6,6 +6,9 @@ ports:
 - name: http
   protocol: http
   port: 8080
+  publicRoutes:
+    - {method: GET, path: {type: Exact, value: /ws}}
+    - {method: GET, path: {type: Exact, value: /highscores}}
 volumes:
   data:
     size: 1Gi

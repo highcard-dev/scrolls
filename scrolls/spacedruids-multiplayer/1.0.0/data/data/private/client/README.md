@@ -32,3 +32,5 @@ The backend exposes `/ws`, `/health` and read-only `/highscores`. To test outsid
 - Scores come only from server-verified hits and are persisted immediately. SQLite keeps the best score per display name; choosing another person's name is possible and explicitly not secure competitive identity.
 - Leaving removes that ship and its bullets. High scores survive disconnects and server restarts; live arenas do not.
 - Public backend access is intentional for this demo. Do not expose unrelated deployment operations or treat it as hardened multiplayer infrastructure.
+
+Only GET /ws and GET /highscores admit guests. The App serves the UI, so the backend root and /health stay protected. Check the browser upgrade (101) with the actual client, then confirm that a second browser receives the same updates.

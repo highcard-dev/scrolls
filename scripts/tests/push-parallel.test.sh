@@ -133,13 +133,31 @@ reset_state
   unset SCROLL_PUSH_JOBS
   DRUID_BIN="$fake_druid" \
   FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
-  FAKE_DRUID_SLEEP=0.01 \
+  FAKE_DRUID_SLEEP=0.05 \
   SCROLL_PUSH_CATEGORIES=1 \
   SCROLL_PUSH_ARTIFACTS=0 \
     bash "$push_script" >"$tmp_dir/default.out"
 )
-assert_equals "1" "$(peak_concurrency)" \
-  "the default must preserve serial push behavior"
+assert_equals "2" "$(peak_concurrency)" \
+  "the default must run two pushes at a time"
+
+reset_state
+SCROLL_PUSH_JOBS=1 DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  SCROLL_PUSH_CATEGORIES=1 SCROLL_PUSH_ARTIFACTS=0 \
+  bash "$push_script" >"$tmp_dir/one.out"
+assert_equals 1 "$(peak_concurrency)" "a single worker must use the same queue"
+
+reset_state
+result=0
+DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  FAKE_DRUID_FAIL_REF=artifacts.druid.gg/druid-team/scroll-litellm \
+  bash "$push_script" >"$tmp_dir/category-failed.out" 2>&1 || result=$?
+assert_equals 23 "$result" "a failed category must preserve the publisher status"
+assert_equals "$expected_categories" "$(grep -c '^end category ' "$tmp_dir/state/events.log")" \
+  "all category workers must finish on failure"
+if grep -q '^start artifact ' "$tmp_dir/state/events.log"; then
+  fail "a failed category must prevent artifact publication"
+fi
 
 reset_state
 DRUID_BIN="$fake_druid" \
@@ -194,7 +212,7 @@ first_artifact_start="$(grep -m 1 -n '^start artifact ' "$tmp_dir/state/events.l
 reset_state
 if DRUID_BIN="$fake_druid" \
   FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
-  FAKE_DRUID_SLEEP=0.01 \
+  FAKE_DRUID_SLEEP=0.05 \
   FAKE_DRUID_FAIL_REF='artifacts.druid.gg/druid-team/scroll-minecraft-spigot:1.17' \
   SCROLL_PUSH_JOBS=4 \
   SCROLL_PUSH_CATEGORIES=0 \
@@ -262,5 +280,40 @@ if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEE
   fail "a catalog push must fail if the required Wasm image has no published digest"
 fi
 [[ ! -f "$tmp_dir/state/events.log" ]] || fail "no Scroll may be pushed with an unresolved Wasm image"
+
+cat > "$tmp_dir/bin/sleep" <<'SH'
+#!/usr/bin/env bash
+echo "$1" >> "$FAKE_DRUID_STATE_DIR/delays"
+SH
+cat > "$tmp_dir/bin/denied" <<'SH'
+#!/usr/bin/env bash
+set -eu
+echo "$*" >> "$FAKE_DRUID_STATE_DIR/pushes"
+if [[ "$RESPONSE" == recover && -f "$FAKE_DRUID_STATE_DIR/delays" ]]; then exit 0; fi
+code=503
+reason="quota accounting unavailable; retry later"
+case "$RESPONSE" in
+  forbidden) code=403 ;;
+  other) reason="unrelated error" ;;
+esac
+echo "Error: PUT \"https://example.test/v2/team/test/manifests/1.0\": response status code $code: denied: requested access to the resource is denied: map[reason:$reason]" >&2
+exit 23
+SH
+chmod +x "$tmp_dir/bin/sleep" "$tmp_dir/bin/denied"
+for response in recover persistent forbidden other; do
+  reset_state
+  result=0
+  DRUID_BIN="$tmp_dir/bin/denied" FAKE_DRUID_STATE_DIR="$tmp_dir/state" RESPONSE="$response" \
+    SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_SOURCE_FILTER=/spacedruids/ \
+    bash "$push_script" >"$tmp_dir/denied.out" 2>&1 || result=$?
+  case "$response" in
+    recover) expected_result=0; attempts=2 ;;
+    persistent) expected_result=23; attempts=7 ;;
+    *) expected_result=23; attempts=1 ;;
+  esac
+  assert_equals "$expected_result" "$result" "$response exit status"
+  assert_equals "$attempts" "$(grep -c '^push ' "$tmp_dir/state/pushes")" "$response attempts"
+  assert_equals 1 "$(sort -u "$tmp_dir/state/pushes" | grep -c '^push ')" "$response preserves staged input"
+done
 
 echo "push parallelism tests passed ($expected_categories categories, $expected_artifacts artifacts)"

@@ -13,12 +13,12 @@ volumes:
   chatgpt:
     size: 1Gi
 ports:
-  - {name: gateway, port: 4000, protocol: http, visibility: private}
-  - {name: postgres, port: 5432, protocol: tcp, visibility: private}
+  - {name: gateway, port: 4000, protocol: http, internal: true}
+  - {name: postgres, port: 5432, protocol: tcp, internal: true}
   # Override the runtime defaults so this appliance has no public developer routes.
-  - {name: ssh, port: 2222, protocol: tcp, visibility: private}
-  - {name: vscode, port: 3333, protocol: http, visibility: private}
-  - {name: webdav, port: 8084, protocol: http, visibility: private}
+  - {name: ssh, port: 2222, protocol: tcp, internal: true}
+  - {name: vscode, port: 3333, protocol: http, internal: true}
+  - {name: webdav, port: 8084, protocol: http, internal: true}
 secrets:
   - {name: LITELLM_MASTER_KEY, description: "Admin UI password and gateway master key. Generate with sk- followed by 32 random bytes in hex."}
   - {name: LITELLM_SALT_KEY, description: "Stable encryption key for stored provider credentials. Generate separately from the master key."}

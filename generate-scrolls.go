@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/highcard-dev/scroll"
 	"io/ioutil"
 	"log"
 	"os"
@@ -125,16 +127,13 @@ func main() {
 		dir := filepath.Join(basepath, version)
 		os.MkdirAll(dir, os.ModePerm)
 
-		// Create a new file for the rendered output
-		outputFile, err := os.Create(filepath.Join(dir, "scroll.yaml"))
+		manifest, err := renderManifest(scollYamltemplate, templateVars)
 		if err != nil {
-			log.Println("create file: ", err)
-			return
+			log.Fatalf("render %s: %v", dir, err)
 		}
-		defer outputFile.Close()
-
-		// Print out the template to std
-		scollYamltemplate.Execute(outputFile, templateVars)
+		if err = os.WriteFile(filepath.Join(dir, "scroll.yaml"), manifest, 0644); err != nil {
+			log.Fatal(err)
+		}
 
 		cp.Copy(buildPath+"/data", dir+"/data/data/data")
 
@@ -321,4 +320,21 @@ func SafeParseVersion(version string) semver.Version {
 	v, _ := semver.Parse(version)
 	return v
 
+}
+
+// Check the complete render before replacing any existing package manifest.
+func renderManifest(t *template.Template, variables TemplateVars) ([]byte, error) {
+	var rendered bytes.Buffer
+	if err := t.Execute(&rendered, variables); err != nil {
+		return nil, err
+	}
+	service := scroll.New()
+	def, err := service.Parse(rendered.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	if err = service.Validate(def).Err(); err != nil {
+		return nil, err
+	}
+	return rendered.Bytes(), nil
 }
