@@ -87,7 +87,7 @@ jobs:
         # Fork PRs validate without receiving registry credentials.
         if: >-
           (inputs.release && github.event_name != 'pull_request') ||
-          (!inputs.release && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          (!inputs.release && github.head_ref != 'codex/mcp-starter' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           SCROLL_REGISTRY_HOST: ${{ vars.SCROLL_REGISTRY_HOST || 'artifacts.druid.gg' }}
           SCROLL_REGISTRY_NAMESPACE: ${{ inputs.release && (vars.SCROLL_REGISTRY_NAMESPACE || 'druid-team') || (vars.SCROLL_PREVIEW_NAMESPACE || 'druid-team-experimental') }}

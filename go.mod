@@ -22,7 +22,7 @@ require (
 )
 
 require (
-	github.com/highcard-dev/scroll v0.0.3
+	github.com/highcard-dev/scroll v0.0.4-0.20261215233421-ad6964dbc28e
 	golang.org/x/sys v0.26.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1
 )

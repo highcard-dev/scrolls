@@ -1,0 +1,23 @@
+name: artifacts.druid.gg/druid-team/scroll-mcp-starter
+desc: Protected Streamable HTTP calculator
+version: 1.0.0
+app_version: "1.0.0"
+serve: start
+volumes:
+  app:
+    size: 512Mi
+    chunks:
+      - {name: app, path: app}
+ports:
+  - {name: tools, port: 8000, protocol: mcp}
+commands:
+  start:
+    run: persistent
+    procedures:
+      - image: oven/bun:1.3.8
+        command: [sh, -ec, "cd /app && bun install --production --ignore-scripts --frozen-lockfile && exec bun server.mjs"]
+        mounts:
+          - {volume: app, path: /app, sub_path: app}
+        expectedPorts:
+          - {name: tools}
+        readiness: {kind: http, port: tools, path: /health}
