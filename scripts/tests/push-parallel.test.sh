@@ -263,4 +263,39 @@ if DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" FAKE_DRUID_SLEE
 fi
 [[ ! -f "$tmp_dir/state/events.log" ]] || fail "no Scroll may be pushed with an unresolved Wasm image"
 
+cat > "$tmp_dir/bin/sleep" <<'SH'
+#!/usr/bin/env bash
+echo "$1" >> "$FAKE_DRUID_STATE_DIR/delays"
+SH
+cat > "$tmp_dir/bin/denied" <<'SH'
+#!/usr/bin/env bash
+set -eu
+echo "$*" >> "$FAKE_DRUID_STATE_DIR/pushes"
+if [[ "$RESPONSE" == recover && -f "$FAKE_DRUID_STATE_DIR/delays" ]]; then exit 0; fi
+code=503
+reason="quota accounting unavailable; retry later"
+case "$RESPONSE" in
+  forbidden) code=403 ;;
+  other) reason="unrelated error" ;;
+esac
+echo "Error: PUT \"https://example.test/v2/team/test/manifests/1.0\": response status code $code: denied: requested access to the resource is denied: map[reason:$reason]" >&2
+exit 23
+SH
+chmod +x "$tmp_dir/bin/sleep" "$tmp_dir/bin/denied"
+for response in recover persistent forbidden other; do
+  reset_state
+  result=0
+  DRUID_BIN="$tmp_dir/bin/denied" FAKE_DRUID_STATE_DIR="$tmp_dir/state" RESPONSE="$response" \
+    SCROLL_PUSH_CATEGORIES=0 SCROLL_PUSH_SOURCE_FILTER=/spacedruids/ \
+    bash "$push_script" >"$tmp_dir/denied.out" 2>&1 || result=$?
+  case "$response" in
+    recover) expected_result=0; attempts=2 ;;
+    persistent) expected_result=23; attempts=7 ;;
+    *) expected_result=23; attempts=1 ;;
+  esac
+  assert_equals "$expected_result" "$result" "$response exit status"
+  assert_equals "$attempts" "$(grep -c '^push ' "$tmp_dir/state/pushes")" "$response attempts"
+  assert_equals 1 "$(sort -u "$tmp_dir/state/pushes" | grep -c '^push ')" "$response preserves staged input"
+done
+
 echo "push parallelism tests passed ($expected_categories categories, $expected_artifacts artifacts)"

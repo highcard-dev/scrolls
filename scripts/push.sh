@@ -97,6 +97,26 @@ rewrite_registry_reference() {
   printf '%s' "${value//artifacts.druid.gg\/druid-team/$prefix}"
 }
 
+# The registry can explicitly reject a manifest before accepting it when
+# quota accounting is down. Keep the staged input and retry just that push.
+publish_item() (
+  local log delay status
+  log=$(mktemp)
+  trap 'rm -f -- "$log"' EXIT
+  for delay in 30 60 120 240 480 600 0; do
+    if "$@" 2>&1 | tee "$log"; then
+      return 0
+    else
+      status=$?
+    fi
+    if ((delay == 0)) || ! grep -Eq '^Error: PUT "[^"]+/manifests/[^"]+": response status code 503: denied: .*reason:quota accounting unavailable; retry later' "$log"; then
+      return "$status"
+    fi
+    echo "Registry quota accounting unavailable. Retrying this item in ${delay}s." >&2
+    sleep "$delay"
+  done
+)
+
 run() {
   local -a command=("$@")
   local index
@@ -209,11 +229,11 @@ run() {
   fi
 
   if ((SCROLL_PUSH_JOBS == 1)); then
-    "${command[@]}"
+    publish_item "${command[@]}"
     return
   fi
 
-  "${command[@]}" &
+  publish_item "${command[@]}" &
   push_pids+=("$!")
   if ((${#push_pids[@]} >= SCROLL_PUSH_JOBS)); then
     wait_for_oldest_push
