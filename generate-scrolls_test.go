@@ -3,7 +3,9 @@ package main
 import (
 	"os"
 	"slices"
+	"strings"
 	"testing"
+	"text/template"
 
 	"gopkg.in/yaml.v3"
 )
@@ -150,4 +152,23 @@ func hasGeneratedExpectedPort(ports []generatedExpectedPort, name string) bool {
 		}
 	}
 	return false
+}
+
+func TestGeneratedRouting(t *testing.T) {
+	const base = `name: test
+desc: test
+version: 1.0.0
+app_version: "1"
+commands: {start: {procedures: [{image: alpine}]}}
+ports:
+  - name: site
+    protocol: http
+    port: 8080
+    `
+	for _, field := range []string{"visibility: public", "access: public", "publicRoutes: [{path: {type: PathPrefix, value: /}}]"} {
+		_, err := renderManifest(template.Must(template.New("test").Parse(base+field)), TemplateVars{})
+		if (err == nil) != strings.HasPrefix(field, "publicRoutes:") {
+			t.Errorf("%s: %v", field, err)
+		}
+	}
 }
