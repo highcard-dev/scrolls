@@ -50,14 +50,14 @@ jobs:
         run: make build-tree
       - name: Validate all scrolls
         run: ./scripts/validate_all_scrolls.sh
-      - name: Login to Docker Hub
+      - name: Sign in to the Druid registry
         id: registry_login
         continue-on-error: true
         uses: docker/login-action@v3
         with:
           registry: artifacts.druid.gg
-          username: ${{ secrets.IMAGE_REGISTRY_USER }}
-          password: ${{ secrets.IMAGE_REGISTRY_PASSWORD }}
+          username: druid
+          password: ${{ secrets.DRUID_REGISTRY_CI_API_KEY }}
       - name: Install catalog publisher
         if: steps.registry_login.outcome == 'success'
         run: bash scripts/install-publisher.sh >> "$GITHUB_PATH"
@@ -72,8 +72,8 @@ jobs:
         run: ./scripts/prebuild/prebuild.sh "${{ matrix.target }}"
         env:
           SCROLL_REGISTRY_HOST: ${{ secrets.SCROLL_REGISTRY_HOST }}
-          SCROLL_REGISTRY_USER: ${{ secrets.SCROLL_REGISTRY_USER }}
-          SCROLL_REGISTRY_PASSWORD: ${{ secrets.SCROLL_REGISTRY_PASSWORD }}
+          SCROLL_REGISTRY_USER: druid
+          SCROLL_REGISTRY_PASSWORD: ${{ secrets.DRUID_REGISTRY_CI_API_KEY }}
       - name: Check disk after prebuild
         if: always()
         run: |

@@ -5,16 +5,11 @@ CI builds the Scroll UI, validates the catalog, logs into the registry and runs
 and local seeding. Release runs update the existing repositories and tags,
 with category metadata pushed before Scroll artifacts.
 
-There are no Druid account credentials, Core/Auth API calls, publication
-snapshots, catalog registration calls or visibility changes. These repositories
-are already public and registered; CI only updates their OCI artifacts.
+CI updates OCI artifacts for existing repositories without changing visibility or registering new catalog entries.
 
 ## Configuration
 
-Only two GitHub Actions secrets are required:
-
-- `SCROLL_REGISTRY_USER`
-- `SCROLL_REGISTRY_PASSWORD`
+Set the `DRUID_REGISTRY_CI_API_KEY` secret to a Druid API key scoped to the release, preview and SpaceDruids projects. The workflows use the registry username `druid`. Local callers supply `SCROLL_REGISTRY_USER` and `SCROLL_REGISTRY_PASSWORD`.
 
 Set `SCROLL_WASM_RUNTIME_IMAGE` to a digest-pinned Druid runtime image for preview, release and Steam prebuild publication. The runner must be able to pull it. CI extracts /usr/bin/druid and checks its Scroll module version against go.mod before any pushes. The runtime binary supports registry login and category pushes.
 
