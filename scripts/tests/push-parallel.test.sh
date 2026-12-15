@@ -133,13 +133,31 @@ reset_state
   unset SCROLL_PUSH_JOBS
   DRUID_BIN="$fake_druid" \
   FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
-  FAKE_DRUID_SLEEP=0.01 \
+  FAKE_DRUID_SLEEP=0.05 \
   SCROLL_PUSH_CATEGORIES=1 \
   SCROLL_PUSH_ARTIFACTS=0 \
     bash "$push_script" >"$tmp_dir/default.out"
 )
-assert_equals "1" "$(peak_concurrency)" \
-  "the default must preserve serial push behavior"
+assert_equals "2" "$(peak_concurrency)" \
+  "the default must run two pushes at a time"
+
+reset_state
+SCROLL_PUSH_JOBS=1 DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  SCROLL_PUSH_CATEGORIES=1 SCROLL_PUSH_ARTIFACTS=0 \
+  bash "$push_script" >"$tmp_dir/one.out"
+assert_equals 1 "$(peak_concurrency)" "a single worker must use the same queue"
+
+reset_state
+result=0
+DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
+  FAKE_DRUID_FAIL_REF=artifacts.druid.gg/druid-team/scroll-litellm \
+  bash "$push_script" >"$tmp_dir/category-failed.out" 2>&1 || result=$?
+assert_equals 23 "$result" "a failed category must preserve the publisher status"
+assert_equals "$expected_categories" "$(grep -c '^end category ' "$tmp_dir/state/events.log")" \
+  "all category workers must finish on failure"
+if grep -q '^start artifact ' "$tmp_dir/state/events.log"; then
+  fail "a failed category must prevent artifact publication"
+fi
 
 reset_state
 DRUID_BIN="$fake_druid" \
@@ -194,7 +212,7 @@ first_artifact_start="$(grep -m 1 -n '^start artifact ' "$tmp_dir/state/events.l
 reset_state
 if DRUID_BIN="$fake_druid" \
   FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
-  FAKE_DRUID_SLEEP=0.01 \
+  FAKE_DRUID_SLEEP=0.05 \
   FAKE_DRUID_FAIL_REF='artifacts.druid.gg/druid-team/scroll-minecraft-spigot:1.17' \
   SCROLL_PUSH_JOBS=4 \
   SCROLL_PUSH_CATEGORIES=0 \

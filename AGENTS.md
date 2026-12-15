@@ -11,8 +11,8 @@ Context for humans and coding agents working in this repository.
 ## Release workflow
 
 - `.github/workflows/release.yml` extracts the registry publisher from the pinned runtime image, validates scrolls, logs into the registry, pushes **categories**, then pushes individual scrolls.
-- `scripts/push.sh` defaults to serial publication with `SCROLL_PUSH_JOBS=1`.
-  Local callers may use a bounded higher value, but every category push must
+- `scripts/push.sh` runs two publisher workers by default.
+  Local tests can set `SCROLL_PUSH_JOBS` to a positive integer. Every category push must
   finish before artifact pushes begin and any background failure must fail the
   script after all started jobs have been reaped.
 - When adding a new scroll family, you usually need both a **Push Categories** line (for that family’s `.meta`) and **Pushing new scrolls** lines for each version directory.
@@ -40,7 +40,7 @@ druid push category <repo> <category> [<scrollDir>]
 ## Validation
 
 - `./scripts/validate_all_scrolls.sh` runs the shared Scroll validator and packaging plan on every directory that contains a `scroll.yaml`.
-- `./scripts/tests/push-parallel.test.sh` verifies the serial default, bounded
+- `./scripts/tests/push-parallel.test.sh` verifies the two-worker default, bounded
   concurrency, category barrier, full catalog invocation, and failure cleanup.
 
 ## Source of truth for CLI behavior
