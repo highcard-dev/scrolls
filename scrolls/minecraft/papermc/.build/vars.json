@@ -63,27 +63,35 @@
     "jdkVersion": "21"
   },
   "1.21.8": {
+    "run": "restart",
     "jdkVersion": "21"
   },
   "1.21.9": {
+    "run": "restart",
     "jdkVersion": "21"
   },
   "1.21.10": {
+    "run": "restart",
     "jdkVersion": "21"
   },
   "1.21.11": {
+    "run": "restart",
     "jdkVersion": "21"
   },
   "26.1.1": {
+    "run": "restart",
     "jdkVersion": "25"
   },
   "26.1.2": {
+    "run": "restart",
     "jdkVersion": "25"
   },
   "26.2": {
+    "run": "restart",
     "jdkVersion": "25"
   },
   "26.3": {
+    "run": "restart",
     "jdkVersion": "25"
   }
 }

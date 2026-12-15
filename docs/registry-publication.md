@@ -5,16 +5,15 @@ CI builds the Scroll UI, validates the catalog, logs into the registry and runs
 and local seeding. Release runs update the existing repositories and tags,
 with category metadata pushed before Scroll artifacts.
 
-There are no Druid account credentials, Core/Auth API calls, publication
-snapshots, catalog registration calls or visibility changes. These repositories
-are already public and registered; CI only updates their OCI artifacts.
+CI updates OCI artifacts for existing repositories without changing visibility or registering new catalog entries.
 
 ## Configuration
 
-Only two GitHub Actions secrets are required:
+Set the `DRUID_REGISTRY_CI_API_KEY` secret to a Druid API key scoped to the release, preview and SpaceDruids projects. The workflows use the registry username `druid`. Local callers supply `SCROLL_REGISTRY_USER` and `SCROLL_REGISTRY_PASSWORD`.
 
-- `SCROLL_REGISTRY_USER`
-- `SCROLL_REGISTRY_PASSWORD`
+Set `SCROLL_WASM_RUNTIME_IMAGE` to a digest-pinned Druid runtime image for preview, release and Steam prebuild publication. The runner must be able to pull it. CI extracts /usr/bin/druid and checks its Scroll module version against go.mod before any pushes. The runtime binary supports registry login and category pushes.
+
+Review volume contents before publishing. Omitted `chunks` includes the whole volume, including hidden files. Use `chunks: []` for an empty volume or list the files to include.
 
 Optional repository variables override the existing defaults:
 
@@ -24,12 +23,11 @@ Optional repository variables override the existing defaults:
 | `SCROLL_REGISTRY_NAMESPACE` | `druid-team` |
 | `SCROLL_PREVIEW_NAMESPACE` | `druid-team-experimental` |
 | `SCROLL_REGISTRY_RUNTIME_NAMESPACE` | Release namespace |
-| `DRUID_CLI_VERSION` | `v0.1.257` |
+| `DRUID_CLI_VERSION` | `v0.1.283` |
 
-`DRUID_CLI_VERSION` selects the released CLI and default runtime image tag.
+`DRUID_CLI_VERSION` selects the default game runtime image tag.
 `DRUID_SCROLL_RUNTIME_IMAGE` and `DRUID_SCROLL_STEAMCMD_IMAGE` can override the
-runtime image references independently. CI downloads the CLI release binary;
-it does not check out or build CLI source.
+runtime image references independently.
 
 Same-repository PRs push preview tags suffixed with `-pr<number>` into the
 preview namespace without changing release tags or category metadata. Fork
@@ -52,3 +50,7 @@ The Scroll UI still needs published Druid UI packages exporting
 Local unpublished packages do not prove that a clean CI build will pass.
 Registry updates themselves do not depend on Core publication APIs or a Druid
 account.
+
+## Named volumes
+
+The catalog declares volumes in the source templates. The game server volume is named `data` to preserve its claim and layout. Its on-disk root is `data/data/`. The server mounts the `data` subdirectory of that volume at `/server`, alongside the private and public UI directories in the volume root. Keep the disk size in the template or family variables aligned with the published minimum. Run `make build-tree` and `bash scripts/validate_all_scrolls.sh` after template edits. Publishing does not convert unnamed layouts.

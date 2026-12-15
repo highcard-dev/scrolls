@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/highcard-dev/scroll"
 	"gopkg.in/yaml.v3"
 )
 
@@ -92,13 +93,13 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(metadata, "en-US.md"), []byte("---\nname: Paper\n---\nPresentation\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: test\ndesc: test\nversion: 0.0.1\napp_version: 1.21.7\ncommands: {}\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: test\ndesc: test\nversion: 0.0.1\napp_version: 1.21.7\ncommands: {}\nvolumes: {data: {size: 1Gi}}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(source, "data"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(source, "data", "data", "data"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "data", "server.properties.default"), []byte("max-players=20\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "data", "data", "data", "server.properties.default"), []byte("max-players=20\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	uiSource, bundle := writeTestUISource(t)
@@ -147,15 +148,15 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	if string(stagedYAML) == "" || !contains(string(stagedYAML), "wasm: private/dist/app.wasm") {
 		t.Fatalf("staged yaml = %s", stagedYAML)
 	}
-	if !strings.Contains(string(stagedYAML), "wasm: public/dist/app.wasm") {
+	if !strings.Contains(string(stagedYAML), "public/dist/app.wasm") {
 		t.Fatal("Minecraft release is missing its default public declaration")
 	}
 	for _, name := range []string{"dist/app.wasm", "guest/Cargo.toml", "build.sh", "wit/client.wit"} {
-		if _, err := os.Stat(filepath.Join(destination, "public", name)); err != nil {
+		if _, err := os.Stat(filepath.Join(destination, "data", "data", "public", name)); err != nil {
 			t.Fatal("default public project is incomplete", err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "public")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "public")); !os.IsNotExist(err) {
 		t.Fatal("public project was duplicated inside the private project")
 	}
 	var stagedScroll map[string]any
@@ -164,21 +165,20 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	}
 	ui := stagedScroll["ui"].(map[string]any)
 	commands := stagedScroll["commands"].(map[string]any)
+	if ui["wasm"] != "private/dist/app.wasm" || ui["buildcommand"] != "build_ui_private" {
+		t.Fatalf("invalid UI: %#v", ui)
+	}
 	for _, scope := range []string{"private", "public"} {
-		declaration := ui[scope].(map[string]any)
-		if declaration["wasm"] != scope+"/dist/app.wasm" || declaration["buildcommand"] != "build_ui_"+scope {
-			t.Fatalf("incomplete declaration: %#v", declaration)
-		}
-		command := commands[declaration["buildcommand"].(string)].(map[string]any)
+		command := commands["build_ui_"+scope].(map[string]any)
 		procedure := command["procedures"].([]any)[0].(map[string]any)
 		if procedure["image"] != "rust:1.99-slim-bookworm" || !strings.Contains(fmt.Sprint(procedure["command"]), "sh ./build.sh") {
 			t.Fatalf("Rust build recipe missing: %#v", procedure)
 		}
 	}
-	if chunks, exists := stagedScroll["chunks"]; exists {
+	if chunks, exists := stagedScroll["volumes"].(map[string]any)["data"].(map[string]any)["chunks"]; exists {
 		t.Fatalf("automatic data chunking was replaced by explicit chunks: %#v", chunks)
 	}
-	manifestBytes, err := os.ReadFile(filepath.Join(destination, "data", ".druid", "config-editor.manifest.json"))
+	manifestBytes, err := os.ReadFile(filepath.Join(destination, "data", "data", "data", ".druid", "config-editor.manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,30 +195,30 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 	if got.Files[0].Path != "server.properties" {
 		t.Fatalf("runtime-relative manifest path = %q, want server.properties", got.Files[0].Path)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "dist", "app.wasm")); err != nil {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "dist", "app.wasm")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "src", "app.ts")); err != nil {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "src", "app.ts")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "package.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "package.json")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "dist", "stale.js")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "dist", "stale.js")); !os.IsNotExist(err) {
 		t.Fatalf("stale build output was packaged: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "node_modules")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "node_modules")); !os.IsNotExist(err) {
 		t.Fatalf("node_modules was packaged: %v", err)
 	}
 	for _, name := range []string{"guest/src/lib.rs", "guest/Cargo.toml", "guest/Cargo.lock", "build.sh", "wit/client.wit"} {
-		if _, err := os.Stat(filepath.Join(destination, "private", name)); err != nil {
+		if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "guest", "target")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "guest", "target")); !os.IsNotExist(err) {
 		t.Fatalf("Rust build output was packaged: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "data", "server.properties")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "data", "server.properties")); !os.IsNotExist(err) {
 		t.Fatalf("active config was unexpectedly created beside packaged default: %v", err)
 	}
 }
@@ -226,14 +226,14 @@ func TestStageAddsPrivateUIAndMinecraftManifest(t *testing.T) {
 func TestStagePreservesDeclaredPublicUI(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "scrolls", "minecraft", "vanilla", "1.20.4")
-	if err := os.MkdirAll(filepath.Join(source, "public", "custom"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(source, "data", "data", "public", "custom"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	content := "name: fixture\ndesc: fixture\nversion: 1.0.0\napp_version: 1.20.4\ncommands: {}\nchunks:\n  - name: data\n    path: data\nui:\n  public:\n    wasm: public/custom/view.wasm\n"
+	content := "name: fixture\ndesc: fixture\nversion: 1.0.0\napp_version: 1.20.4\ncommands: {}\nvolumes: {data: {size: 1Gi, chunks: [{name: data, path: data}]}}\nui:\n  volume: data\n  assets: [public/custom/view.wasm]\n"
 	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "public", "custom", "view.wasm"), []byte("public fixture"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "data", "data", "public", "custom", "view.wasm"), []byte("public fixture"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	_, bundle := writeTestUISource(t)
@@ -248,11 +248,11 @@ func TestStagePreservesDeclaredPublicUI(t *testing.T) {
 	if !strings.Contains(string(data), "public/custom/view.wasm") || !strings.Contains(string(data), "public-ui") {
 		t.Fatal("public declaration/chunk lost")
 	}
-	artifact, err := os.ReadFile(filepath.Join(destination, "public", "custom", "view.wasm"))
+	artifact, err := os.ReadFile(filepath.Join(destination, "data", "data", "public", "custom", "view.wasm"))
 	if err != nil || string(artifact) != "public fixture" {
 		t.Fatalf("custom public artifact changed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "public", "dist", "app.wasm")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "public", "dist", "app.wasm")); !os.IsNotExist(err) {
 		t.Fatal("custom public UI was supplemented with the default")
 	}
 }
@@ -266,7 +266,7 @@ func TestStageRequiresDefaultPublicArtifact(t *testing.T) {
 	if err := os.MkdirAll(source, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: fixture\ncommands: {}\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: fixture\ncommands: {}\nvolumes: {data: {size: 1Gi}}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := stage(source, filepath.Join(t.TempDir(), "staged"), bundle); err == nil {
@@ -280,7 +280,7 @@ func TestStageRustProjectWithoutNpm(t *testing.T) {
 	if err := os.MkdirAll(source, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: test\ndesc: test\nversion: 0.0.1\napp_version: 1.20.4\ncommands: {}\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: test\ndesc: test\nversion: 0.0.1\napp_version: 1.20.4\ncommands: {}\nvolumes: {data: {size: 1Gi}}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	uiSource, bundle := writeTestUISource(t)
@@ -301,11 +301,11 @@ func TestStageRustProjectWithoutNpm(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"build.sh", "guest/Cargo.toml", "guest/Cargo.lock", "wit/client.wit", "dist/app.wasm"} {
-		if _, err := os.Stat(filepath.Join(destination, "private", name)); err != nil {
+		if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(destination, "private", "package.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(destination, "data", "data", "private", "package.json")); !os.IsNotExist(err) {
 		t.Fatal("Rust staging must not require or synthesize an npm manifest", err)
 	}
 }
@@ -313,10 +313,10 @@ func TestStageRustProjectWithoutNpm(t *testing.T) {
 func TestStageAppendsPrivateDataChunkToExistingExplicitChunks(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "scrolls", "lgsm", "pzserver")
-	if err := os.MkdirAll(filepath.Join(source, "data", "lgsm"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(source, "data", "data", "data", "lgsm"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: test\ndesc: test\nversion: 0.0.1\ncommands: {}\nchunks:\n  - name: lgsm\n    path: lgsm\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "scroll.yaml"), []byte("name: test\ndesc: test\nversion: 0.0.1\ncommands: {}\nvolumes: {data: {size: 1Gi, chunks: [{name: lgsm, path: lgsm}]}}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	_, bundle := writeTestUISource(t)
@@ -332,9 +332,9 @@ func TestStageAppendsPrivateDataChunkToExistingExplicitChunks(t *testing.T) {
 	if err := yaml.Unmarshal(stagedYAML, &stagedScroll); err != nil {
 		t.Fatal(err)
 	}
-	chunks, ok := stagedScroll["chunks"].([]any)
+	chunks, ok := stagedScroll["volumes"].(map[string]any)["data"].(map[string]any)["chunks"].([]any)
 	if !ok {
-		t.Fatalf("staged chunks = %#v", stagedScroll["chunks"])
+		t.Fatalf("staged chunks = %#v", stagedScroll["volumes"].(map[string]any)["data"].(map[string]any)["chunks"])
 	}
 	wantPaths := map[string]bool{"lgsm": false, "Zomboid": false, "private": false}
 	for _, value := range chunks {
@@ -516,7 +516,7 @@ func TestRustStartScriptsDoNotOverrideUIManagedConvars(t *testing.T) {
 		"-server.headerimage", "-server.url",
 	}
 	for _, variant := range []string{"rust-vanilla", "rust-oxide"} {
-		path := filepath.Join("..", "..", "scrolls", "rust", variant, "latest", "data", "start.sh")
+		path := filepath.Join("..", "..", "scrolls", "rust", variant, "latest", "data", "data", "data", "start.sh")
 		contents, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -580,7 +580,24 @@ func TestEveryCheckedInGameServerScrollStagesAsACompleteUIPackage(t *testing.T) 
 			t.Errorf("stage %s: %v", path, err)
 			return nil
 		}
-		publicWASM := filepath.Join(destination, "public", "dist", "app.wasm")
+		svc := scroll.New()
+		def, err := svc.Load(destination)
+		if err != nil {
+			return err
+		}
+		plan, err := svc.Plan(t.Context(), def, os.DirFS(destination), scroll.PlanOptions{Strict: true})
+		if err != nil {
+			return err
+		}
+		if err = plan.Diagnostics.Err(); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		for _, asset := range append([]string{def.UI.WASM}, def.UI.Assets...) {
+			if !plan.Includes("data/" + def.UI.Volume + "/" + asset) {
+				t.Errorf("%s missing packaged UI %s", path, asset)
+			}
+		}
+		publicWASM := filepath.Join(destination, "data", "data", "public", "dist", "app.wasm")
 		_, publicErr := os.Stat(publicWASM)
 		minecraft := strings.Contains(filepath.ToSlash(path), "/minecraft/")
 		if minecraft && publicErr != nil {
@@ -589,7 +606,7 @@ func TestEveryCheckedInGameServerScrollStagesAsACompleteUIPackage(t *testing.T) 
 		if !minecraft && !os.IsNotExist(publicErr) {
 			t.Errorf("%s unexpectedly received a Minecraft public UI", path)
 		}
-		manifestBytes, err := os.ReadFile(filepath.Join(destination, "data", ".druid", "config-editor.manifest.json"))
+		manifestBytes, err := os.ReadFile(filepath.Join(destination, "data", "data", "data", ".druid", "config-editor.manifest.json"))
 		if err != nil {
 			t.Errorf("manifest %s: %v", path, err)
 			return nil
@@ -608,7 +625,7 @@ func TestEveryCheckedInGameServerScrollStagesAsACompleteUIPackage(t *testing.T) 
 			if strings.HasPrefix(file.Path, "data/") {
 				t.Errorf("%s exposes artifact path %q instead of a runtime-relative path", path, file.Path)
 			}
-			target := filepath.Join(destination, "data", filepath.FromSlash(file.Path))
+			target := filepath.Join(destination, "data", "data", "data", filepath.FromSlash(file.Path))
 			if _, err := os.Stat(target); err != nil {
 				_, templateErr := os.Stat(target + ".scroll_template")
 				_, defaultErr := os.Stat(target + ".default")

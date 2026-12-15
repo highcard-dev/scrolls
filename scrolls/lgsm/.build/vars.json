@@ -1,5 +1,6 @@
 {
   "arkserver": {
+    "size": "25Gi",
     "rcon": "enabled",
     "port": "main=/udp;query=/udp;rcon",
     "steam_query_game_name": "ARK: Survival Evolved",
@@ -15,6 +16,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "cs2server": {
+    "size": "38Gi",
     "rcon": "enabled",
     "postinstall": "enabled",
     "port": "main=27015/udp;rcon=27015",
@@ -29,6 +31,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "pwserver": {
+    "size": "7Gi",
     "port": "main=8211/udp;rcon=25575",
     "main_port_protocol": "udp",
     "keep_alive_traffic": "6mb/30m",
@@ -36,6 +39,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "gmodserver": {
+    "size": "8Gi",
     "port": "query=27005/udp;main=/udp;sourcetv=27020/udp;steam=27015",
     "steam_query_game_name": "Idle Druid Server",
     "steam_query_folder": "garrysmod",
@@ -51,6 +55,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "sdtdserver": {
+    "size": "20Gi",
     "port": "query=26900/udp;main=26900/udp;main2=26902/udp;maintcp=26900",
     "steam_query_port": "main",
     "steam_query_game_name": "7 Days To Die",
@@ -64,6 +69,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "dayzserver": {
+    "size": "7Gi",
     "port": "main=/udp;battle-eye=2304/udp;query=27016/udp",
     "main_port_protocol": "udp",
     "keep_alive_traffic": "60kb/30m",
@@ -71,6 +77,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "untserver": {
+    "size": "7Gi",
     "port": "main=/udp;mainv6=27016",
     "steam_query_game_name": "Unturned Server",
     "steam_query_folder": "Unturned",
@@ -83,6 +90,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "csgoserver": {
+    "size": "10Gi",
     "port": "query=27005/udp;main=27015/udp;sourcetv=27020/udp;steam=27015",
     "steam_query_game_name": "Counter-Strike: Global Offensive",
     "steam_query_folder": "csgo",
@@ -96,6 +104,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "terrariaserver": {
+    "size": "10Gi",
     "port": "todo=8211/udp",
     "steam_query_game_name": "Terraria Server",
     "steam_query_folder": "terraria",
@@ -106,6 +115,7 @@
     "dependencies": "bc;binutils;bzip2;cpio;file;jq;pkgsi686Linux.gcc;netcat;pigz;python3;tmux;unzip;util-linux;moreutils;iproute2"
   },
   "pzserver": {
+    "size": "3Gi",
     "port": "main=16261/udp;main2=16262/udp;maintcp=16261",
     "keep_alive_traffic": "6mb/30m",
     "steam_query_game_name": "Project Zomboid",

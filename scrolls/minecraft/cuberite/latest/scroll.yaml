@@ -9,6 +9,7 @@ ports:
 - name: webpanel
   protocol: tcp
   port: 8080
+volumes: {data: {size: 3Gi}}
 commands:
   start:
     needs:
@@ -24,8 +25,7 @@ commands:
       - name: webpanel
       command: [/coldstart.wasm]
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
@@ -46,8 +46,7 @@ commands:
     run: once
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - wget
@@ -56,8 +55,7 @@ commands:
       - Cuberite.tar.gz
       - https://download.cuberite.org/linux-x86_64/Cuberite.tar.gz
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - tar
@@ -66,8 +64,7 @@ commands:
   update:
     procedures:
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh

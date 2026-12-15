@@ -14,8 +14,8 @@ import (
 	"strings"
 	"syscall"
 
+	model "github.com/highcard-dev/scroll"
 	cp "github.com/otiai10/copy"
-	"gopkg.in/yaml.v3"
 )
 
 type prebuildSpec struct {
@@ -32,27 +32,6 @@ type prebuildSpec struct {
 	Smart       bool
 	PackMeta    bool
 	RequiredEnv []string
-}
-
-type scrollFile struct {
-	Commands map[string]command `yaml:"commands"`
-}
-
-type command struct {
-	Procedures []procedure `yaml:"procedures"`
-}
-
-type procedure struct {
-	Image      string            `yaml:"image"`
-	Mounts     []mount           `yaml:"mounts"`
-	WorkingDir string            `yaml:"working_dir"`
-	Env        map[string]string `yaml:"env"`
-	Command    []string          `yaml:"command"`
-}
-
-type mount struct {
-	Path    string `yaml:"path"`
-	SubPath string `yaml:"sub_path"`
 }
 
 func main() {
@@ -105,8 +84,11 @@ func runSpec(spec prebuildSpec) error {
 		return fmt.Errorf("copy scroll source: %w", err)
 	}
 
-	scroll, err := loadScroll(filepath.Join(root, "scroll.yaml"))
+	scroll, err := model.New().Load(root)
 	if err != nil {
+		return err
+	}
+	if err := model.New().Validate(scroll).Err(); err != nil {
 		return err
 	}
 	install, ok := scroll.Commands["install"]
@@ -119,7 +101,7 @@ func runSpec(spec prebuildSpec) error {
 
 	fmt.Printf("Prebuilding %s from %s\n", spec.Artifact, spec.Source)
 	for index, proc := range install.Procedures {
-		if err := runProcedure(root, spec, mounts, index, proc); err != nil {
+		if err := runProcedure(root, spec, mounts, index, *proc); err != nil {
 			return err
 		}
 	}
@@ -170,7 +152,7 @@ func copyScrollSource(source, root string) error {
 	return nil
 }
 
-func runProcedure(root string, spec prebuildSpec, mounts *dockerMountSet, index int, proc procedure) error {
+func runProcedure(root string, spec prebuildSpec, mounts *dockerMountSet, index int, proc model.Procedure) error {
 	if proc.Image == "" {
 		proc.Image = spec.Image
 	}
@@ -300,15 +282,8 @@ func formatBytes(bytes uint64) string {
 	return fmt.Sprintf("%.1fMi", float64(bytes)/mib)
 }
 
-func mountHostPath(root string, m mount) string {
-	if m.SubPath == "." {
-		return root
-	}
-	subPath := strings.Trim(m.SubPath, "/")
-	if subPath == "" {
-		subPath = "data"
-	}
-	return filepath.Join(root, subPath)
+func mountHostPath(root string, m model.Mount) string {
+	return filepath.Join(root, "data", m.Volume, m.SubPath)
 }
 
 type dockerMountSet struct {
@@ -331,7 +306,7 @@ func newDockerMountSet(root, target string) *dockerMountSet {
 	}
 }
 
-func (m *dockerMountSet) volumeFor(image string, mount mount) (string, error) {
+func (m *dockerMountSet) volumeFor(image string, mount model.Mount) (string, error) {
 	hostPath := mountHostPath(m.root, mount)
 	if existing, ok := m.volumes[hostPath]; ok {
 		return existing.Name, nil
@@ -552,45 +527,23 @@ func symlinkEscapesRoot(absRoot string, linkPath string, target string) bool {
 
 func rewriteInstallForPrebuild(root string, spec prebuildSpec) error {
 	scrollPath := filepath.Join(root, "scroll.yaml")
-	content, err := os.ReadFile(scrollPath)
+	svc := model.New()
+	definition, err := svc.Load(root)
 	if err != nil {
 		return err
 	}
-	var scroll map[string]any
-	if err := yaml.Unmarshal(content, &scroll); err != nil {
-		return err
-	}
-	commands, ok := scroll["commands"].(map[string]any)
-	if !ok {
-		return errors.New("scroll commands are missing or malformed")
-	}
-	install, ok := commands["install"].(map[string]any)
-	if !ok {
+	install := definition.Commands["install"]
+	if install == nil {
 		return errors.New("scroll install command is missing or malformed")
 	}
-	install["run"] = "once"
-	install["procedures"] = []map[string]any{{
-		"id":      "prebuild",
-		"image":   spec.Image,
-		"command": []string{"sh", "-lc", "echo Prebuilt server data already installed"},
-	}}
-	out, err := yaml.Marshal(scroll)
+	id := "prebuild"
+	install.Run = model.RunModeOnce
+	install.Procedures = []*model.Procedure{{Id: &id, Image: spec.Image, Command: []string{"sh", "-lc", "echo Prebuilt server data already installed"}}}
+	out, err := svc.Marshal(definition)
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(scrollPath, out, 0644)
-}
-
-func loadScroll(path string) (*scrollFile, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var scroll scrollFile
-	if err := yaml.Unmarshal(content, &scroll); err != nil {
-		return nil, err
-	}
-	return &scroll, nil
 }
 
 func selectSpecs(raw string) ([]prebuildSpec, error) {

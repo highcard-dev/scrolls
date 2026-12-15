@@ -3,8 +3,9 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/highcard-dev/scroll"
 )
 
 func TestFindLegacyRuntimeTemplatesIncludesBuildSources(t *testing.T) {
@@ -29,23 +30,11 @@ func TestFindLegacyRuntimeTemplatesIncludesBuildSources(t *testing.T) {
 	}
 }
 
-func TestValidatePortsAllowsDynamicTransportPorts(t *testing.T) {
-	ports := []any{
-		map[string]any{"name": "tcp", "protocol": "tcp"},
-		map[string]any{"name": "udp", "protocol": "udp"},
-	}
-	if _, err := validatePorts(ports); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestValidatePortsRejectsDynamicHTTPPorts(t *testing.T) {
-	for _, protocol := range []string{"http", "https"} {
-		_, err := validatePorts([]any{
-			map[string]any{"name": "web", "protocol": protocol},
-		})
-		if err == nil || !strings.Contains(err.Error(), "requires a fixed port") {
-			t.Fatalf("%s error = %v", protocol, err)
+func TestCatalogPorts(t *testing.T) {
+	for _, protocol := range []string{"tcp", "udp", "http", "https"} {
+		err := scroll.New().ValidatePort(scroll.Port{Name: "main", Protocol: protocol}).Err()
+		if (err == nil) != (protocol == "tcp" || protocol == "udp") {
+			t.Fatalf("%s: %v", protocol, err)
 		}
 	}
 }

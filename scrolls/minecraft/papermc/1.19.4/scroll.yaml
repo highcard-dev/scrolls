@@ -2,6 +2,7 @@ name: artifacts.druid.gg/druid-team/scroll-minecraft-paper
 desc: PaperMC
 version: 0.0.1
 app_version: "1.19.4"
+volumes: {data: {size: 3Gi}}
 ports:
 - name: main
   protocol: tcp
@@ -28,8 +29,7 @@ commands:
       - name: main
         keepAliveTraffic: 1mb/5m
       - name: rcon
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
@@ -44,8 +44,7 @@ commands:
     run: once
     procedures:
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - wget
@@ -54,8 +53,7 @@ commands:
       - paper.jar
       - http://192.168.100.200:9000/snapshot-cache/minecraft/papermc/paper-1.19.4.jar
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
@@ -64,16 +62,14 @@ commands:
   update:
     procedures:
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - "-c"
       - apk add --no-cache jq yq moreutils && ./update.sh
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh

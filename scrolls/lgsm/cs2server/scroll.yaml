@@ -2,61 +2,66 @@ name: artifacts.druid.gg/druid-team/scroll-lgsm
 desc: cs2server
 version: 0.0.2
 app_version: cs2server
-keepAlivePPM: 5
-chunks:
-  - name: install-lgsm
-    path: install-lgsm.sh
-  - name: lgsm-launcher
-    path: cs2server
-  - name: linuxgsm
-    path: linuxgsm.sh
-  - name: lgsm
-    path: lgsm
-  - name: log
-    path: log
-  - name: postinstall
-    path: postinstall.sh
-  - name: patch-lgsm-permissions
-    path: patch-lgsm-permissions.sh
-  - name: serverfiles
-    path: serverfiles
+volumes:
+  data:
+    size: 38Gi
     chunks:
-      - name: steamapps
-        path: steamapps
-      - name: game
-        path: game
+      - name: game-data
+        path: data
         chunks:
-          - name: game-bin
-            path: bin
-          - name: game-core
-            path: core
-          - name: csgo
-            path: csgo
+          - name: install-lgsm
+            path: install-lgsm.sh
+          - name: lgsm-launcher
+            path: cs2server
+          - name: linuxgsm
+            path: linuxgsm.sh
+          - name: lgsm
+            path: lgsm
+          - name: log
+            path: log
+          - name: postinstall
+            path: postinstall.sh
+          - name: patch-lgsm-permissions
+            path: patch-lgsm-permissions.sh
+          - name: serverfiles
+            path: serverfiles
             chunks:
-              - name: csgo-bin
-                path: bin
-              - name: csgo-cfg
-                path: cfg
-              - name: csgo-logs
-                path: logs
-              - name: csgo-maps
-                path: maps
-              - name: csgo-panorama
-                path: panorama
-              - name: csgo-resource
-                path: resource
-              - name: csgo-pak
-                path: pak01_*.vpk
-              - name: csgo-shaders-vulkan
-                path: shaders_vulkan_*.vpk
-          - name: csgo-community-addons
-            path: csgo_community_addons
-          - name: csgo-core
-            path: csgo_core
-          - name: csgo-imported
-            path: csgo_imported
-          - name: csgo-lv
-            path: csgo_lv
+              - name: steamapps
+                path: steamapps
+              - name: game
+                path: game
+                chunks:
+                  - name: game-bin
+                    path: bin
+                  - name: game-core
+                    path: core
+                  - name: csgo
+                    path: csgo
+                    chunks:
+                      - name: csgo-bin
+                        path: bin
+                      - name: csgo-cfg
+                        path: cfg
+                      - name: csgo-logs
+                        path: logs
+                      - name: csgo-maps
+                        path: maps
+                      - name: csgo-panorama
+                        path: panorama
+                      - name: csgo-resource
+                        path: resource
+                      - name: csgo-pak
+                        path: pak01_*.vpk
+                      - name: csgo-shaders-vulkan
+                        path: shaders_vulkan_*.vpk
+                  - name: csgo-community-addons
+                    path: csgo_community_addons
+                  - name: csgo-core
+                    path: csgo_core
+                  - name: csgo-imported
+                    path: csgo_imported
+                  - name: csgo-lv
+                    path: csgo_lv
 
 ports:
 - name: main
@@ -87,8 +92,7 @@ commands:
       expectedPorts:
       - name: main
         keepAliveTraffic: 6mb/30m
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       tty: true
       command:
@@ -101,8 +105,7 @@ commands:
     procedures:
     - ignore_failure: true
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf
@@ -110,8 +113,7 @@ commands:
       - ./cs2server
       - update
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./cs2server
@@ -120,8 +122,7 @@ commands:
     run: always
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./cs2server
@@ -129,15 +130,13 @@ commands:
   restart:
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Restarting server...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./cs2server
@@ -146,36 +145,31 @@ commands:
     run: once
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Installing LGSM...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - install-lgsm.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./linuxgsm.sh
       - cs2server
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - patch-lgsm-permissions.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf
@@ -183,8 +177,7 @@ commands:
       - ./cs2server
       - auto-install
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - bash

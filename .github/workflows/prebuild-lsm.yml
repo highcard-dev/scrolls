@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v3
       - uses: actions/setup-go@v5
         with:
-          go-version: ">=1.22.3"
+          go-version-file: go.mod
       - name: Resolve prebuild targets
         id: targets
         run: |
@@ -37,7 +37,7 @@ jobs:
       matrix:
         target: ${{ fromJson(needs.resolve-targets.outputs.targets) }}
     env:
-      DRUID_CLI_VERSION: v0.1.257
+      SCROLL_WASM_RUNTIME_IMAGE: ${{ vars.SCROLL_WASM_RUNTIME_IMAGE }}
       DRUID_RUNTIME_IMAGE: artifacts.druid.gg/druid-team/druid:v0.1.257
       DRUID_STEAM_RUNTIME_IMAGE: artifacts.druid.gg/druid-team/druid:v0.1.257-steamcmd
       PREBUILD_DOCKER_PLATFORM: linux/amd64
@@ -45,23 +45,12 @@ jobs:
       - uses: actions/checkout@v3
       - uses: actions/setup-go@v5
         with:
-          go-version: ">=1.22.3"
+          go-version-file: go.mod
       - name: Build scroll tree
         run: make build-tree
-      - name: Get druid binary
-        uses: robinraju/release-downloader@v1.7
-        with:
-          repository: "highcard-dev/druid-cli"
-          tag: ${{ env.DRUID_CLI_VERSION }}
-          fileName: "druid"
-          token: ${{ secrets.GO_REPO_TOKEN }}
-      - name: Install druid
-        run: |
-          chmod +x druid
-          mv druid /usr/local/bin/druid
       - name: Validate all scrolls
         run: ./scripts/validate_all_scrolls.sh
-      - name: Login to Docker Hub
+      - name: Sign in to the Druid registry
         id: registry_login
         continue-on-error: true
         uses: docker/login-action@v3
@@ -69,6 +58,9 @@ jobs:
           registry: artifacts.druid.gg
           username: druid
           password: ${{ secrets.DRUID_REGISTRY_CI_API_KEY }}
+      - name: Install catalog publisher
+        if: steps.registry_login.outcome == 'success'
+        run: bash scripts/install-publisher.sh >> "$GITHUB_PATH"
       - name: Check disk before prebuild
         run: |
           set -euo pipefail

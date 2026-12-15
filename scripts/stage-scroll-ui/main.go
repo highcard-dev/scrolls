@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	spec "github.com/highcard-dev/scroll"
 	cp "github.com/otiai10/copy"
-	"gopkg.in/yaml.v3"
 )
 
 type manifest struct {
@@ -377,37 +377,32 @@ func stage(source, destination, bundle string) error {
 	}
 
 	scrollPath := filepath.Join(destination, "scroll.yaml")
-	scrollBytes, err := os.ReadFile(scrollPath)
+	svc := spec.New()
+	scroll, err := svc.Load(destination)
 	if err != nil {
 		return err
 	}
-	var scroll map[string]any
-	if err := yaml.Unmarshal(scrollBytes, &scroll); err != nil {
-		return fmt.Errorf("parse scroll.yaml: %w", err)
-	}
-	appVersion, _ := scroll["app_version"].(string)
+	appVersion := scroll.AppVersion
 	configManifest, err := familyManifest(filepath.ToSlash(source), appVersion)
 	if err != nil {
 		return err
 	}
 	runtimeManifest := runtimeConfigManifest(configManifest)
-	ui, _ := scroll["ui"].(map[string]any)
-	if ui == nil {
-		ui = map[string]any{}
-	}
 	uiSource := filepath.Dir(filepath.Dir(bundle))
-	commands, _ := scroll["commands"].(map[string]any)
-	if commands == nil {
-		commands = map[string]any{}
-		scroll["commands"] = commands
+	if scroll.Commands == nil {
+		scroll.Commands = map[string]*spec.CommandInstructionSet{}
 	}
-	ui["private"] = declareUIBuild(commands, "private", uiSource)
-	defaultPublic := strings.Contains(filepath.ToSlash(source), "/minecraft/") && ui["public"] == nil
+	ui := declareUIBuild(scroll.Commands, "private", uiSource)
+	if scroll.UI != nil {
+		ui.Assets = scroll.UI.Assets
+	}
+	defaultPublic := strings.Contains(filepath.ToSlash(source), "/minecraft/") && len(ui.Assets) == 0
 	if defaultPublic {
-		ui["public"] = declareUIBuild(commands, "public", filepath.Join(uiSource, "public"))
+		public := declareUIBuild(scroll.Commands, "public", filepath.Join(uiSource, "public"))
+		ui.Assets = append(ui.Assets, public.WASM)
 	}
-	scroll["ui"] = ui
-	if ui["public"] != nil {
+	scroll.UI = ui
+	if len(ui.Assets) > 0 {
 		if err := ensureChunk(scroll, "public-ui", "public"); err != nil {
 			return err
 		}
@@ -421,7 +416,7 @@ func stage(source, destination, bundle string) error {
 			return err
 		}
 	}
-	updatedYAML, err := yaml.Marshal(scroll)
+	updatedYAML, err := svc.Marshal(scroll)
 	if err != nil {
 		return err
 	}
@@ -429,6 +424,7 @@ func stage(source, destination, bundle string) error {
 		return err
 	}
 
+	destination = filepath.Join(destination, "data", "data")
 	privateDir := filepath.Join(destination, "private")
 	if err := stageUIProject(uiSource, privateDir, bundle); err != nil {
 		return err
@@ -460,7 +456,7 @@ func stage(source, destination, bundle string) error {
 	return ensureConfigFiles(destination, configManifest)
 }
 
-func declareUIBuild(commands map[string]any, scope, source string) map[string]any {
+func declareUIBuild(commands map[string]*spec.CommandInstructionSet, scope, source string) *spec.UIPackageDeclaration {
 	name := "build_ui_" + scope
 	image := "node:24-bookworm-slim"
 	recipe := "npm ci --include=optional && npm run build"
@@ -468,12 +464,12 @@ func declareUIBuild(commands map[string]any, scope, source string) map[string]an
 		image = "rust:1.99-slim-bookworm"
 		recipe = "rustup target add wasm32-unknown-unknown && (command -v wasm-tools >/dev/null || cargo install --locked wasm-tools --version 1.262.0) && sh ./build.sh guest/Cargo.toml dist --document=src/view.openui"
 	}
-	commands[name] = map[string]any{"procedures": []any{map[string]any{
-		"image": image, "working_dir": "/app/resources/deployment/" + scope,
-		"mounts":  []any{map[string]any{"path": "/app/resources/deployment", "sub_path": "."}},
-		"command": []string{"sh", "-ec", recipe},
+	commands[name] = &spec.CommandInstructionSet{Procedures: []*spec.Procedure{{
+		Image: image, WorkingDir: "/app/resources/deployment/" + scope,
+		Mounts:  []spec.Mount{{Path: "/app/resources/deployment", Volume: "data"}},
+		Command: []string{"sh", "-ec", recipe},
 	}}}
-	return map[string]any{"buildcommand": name, "wasm": scope + "/dist/app.wasm"}
+	return &spec.UIPackageDeclaration{Volume: "data", BuildCommand: name, WASM: scope + "/dist/app.wasm"}
 }
 
 func stageUIProject(uiSource, destination, bundle string) error {
@@ -494,28 +490,24 @@ func stageUIProject(uiSource, destination, bundle string) error {
 	return copyFile(bundle, filepath.Join(destination, "dist", "app.wasm"))
 }
 
-func ensureChunk(scroll map[string]any, name string, path string) error {
-	rawChunks, exists := scroll["chunks"]
-	if !exists {
-		return nil
-	}
-	chunks, ok := rawChunks.([]any)
+func ensureChunk(scroll *spec.Definition, name, path string) error {
+	volume, ok := scroll.Volumes["data"]
 	if !ok {
-		return fmt.Errorf("scroll chunks must be a list, got %T", rawChunks)
+		return errors.New("missing data volume")
 	}
-	if len(chunks) == 0 {
+	if volume.Chunks == nil {
 		return nil
 	}
-	for _, value := range chunks {
-		chunk, ok := value.(map[string]any)
-		if ok {
-			chunkPath, _ := chunk["path"].(string)
-			if chunkPath == "." || chunkPath == path {
-				return nil
-			}
+	for _, chunk := range volume.Chunks {
+		if chunk == nil {
+			return fmt.Errorf("invalid chunk")
+		}
+		if chunk.Path == "." || chunk.Path == path {
+			return nil
 		}
 	}
-	scroll["chunks"] = append(chunks, map[string]any{"name": name, "path": path})
+	volume.Chunks = append(volume.Chunks, &spec.Chunks{Name: name, Path: path})
+	scroll.Volumes["data"] = volume
 	return nil
 }
 

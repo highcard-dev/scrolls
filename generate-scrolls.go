@@ -136,13 +136,13 @@ func main() {
 		// Print out the template to std
 		scollYamltemplate.Execute(outputFile, templateVars)
 
-		cp.Copy(buildPath+"/data", dir+"/data")
+		cp.Copy(buildPath+"/data", dir+"/data/data/data")
 
 		cp.Copy(buildPath+"/update", dir+"/update")
 		//copy metadata, this might copy nothing
 		cp.Copy(buildPath+"/meta/"+version, dir+"/.meta")
 		//copy version specific files
-		cp.Copy(buildPath+"/versions/"+version, dir, cp.Options{
+		cp.Copy(buildPath+"/versions/"+version, dir+"/data/data", cp.Options{
 			OnDirExists: func(src, dest string) cp.DirExistsAction {
 				return cp.Merge
 			},
