@@ -107,8 +107,8 @@ jobs:
           SCROLL_REGISTRY_NAMESPACE: ${{ inputs.release && (vars.SCROLL_REGISTRY_NAMESPACE || 'druid-team') || (vars.SCROLL_PREVIEW_NAMESPACE || 'druid-team-experimental') }}
           SCROLL_DEMO_REGISTRY_NAMESPACE: ${{ inputs.release && vars.SPACEDRUIDS_REGISTRY_NAMESPACE || '' }}
           SCROLL_REGISTRY_RUNTIME_NAMESPACE: ${{ vars.SCROLL_REGISTRY_RUNTIME_NAMESPACE || vars.SCROLL_REGISTRY_NAMESPACE || 'druid-team' }}
-          SCROLL_REGISTRY_USER: ${{ secrets.SCROLL_REGISTRY_USER }}
-          SCROLL_REGISTRY_PASSWORD: ${{ secrets.SCROLL_REGISTRY_PASSWORD }}
+          SCROLL_REGISTRY_USER: druid
+          SCROLL_REGISTRY_PASSWORD: ${{ secrets.DRUID_REGISTRY_CI_API_KEY }}
           SCROLL_PUSH_CATEGORIES: ${{ inputs.release && '1' || '0' }}
           DRUID_SCROLL_RUNTIME_IMAGE: ${{ vars.DRUID_SCROLL_RUNTIME_IMAGE }}
           DRUID_SCROLL_STEAMCMD_IMAGE: ${{ vars.DRUID_SCROLL_STEAMCMD_IMAGE }}
@@ -117,8 +117,7 @@ jobs:
           SCROLL_COLDSTARTER_REFERENCES: ${{ runner.temp }}/coldstarter-references
         run: |
           set -euo pipefail
-          : "${SCROLL_REGISTRY_USER:?Set the SCROLL_REGISTRY_USER secret}"
-          : "${SCROLL_REGISTRY_PASSWORD:?Set the SCROLL_REGISTRY_PASSWORD secret}"
+          : "${SCROLL_REGISTRY_PASSWORD:?Set the DRUID_REGISTRY_CI_API_KEY secret}"
           if [[ "${{ inputs.release }}" != "true" ]]; then
             export SCROLL_TAG_SUFFIX="-pr${{ github.event.pull_request.number }}"
           else
