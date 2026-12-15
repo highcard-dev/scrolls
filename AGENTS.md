@@ -8,6 +8,8 @@ Context for humans and coding agents working in this repository.
 - Each product line has a `.meta/` folder with locale markdown used for registry category metadata. Basenames must match `^[a-z]{2}-[A-Z]{2}\.md$` (for example `en-US.md`, `de-DE.md`).
 - Versioned scrolls sit in per-version directories with `scroll.yaml` (for example `scrolls/minecraft/minecraft-spigot/1.21.7/`).
 
+- **Browser-only WASM apps** use the [Druid live preview workflow](https://druid.gg/llm.txt). Verify a rebuild at the same WASM URL and publish with the standalone App workflow.
+
 ## Release workflow
 
 - `.github/workflows/release.yml` installs `druid` from [highcard-dev/druid-cli](https://github.com/highcard-dev/druid-cli), validates scrolls, logs into the registry, pushes **categories**, then pushes individual scrolls.

@@ -13,9 +13,7 @@ check_artifact() {
 check_artifact ui/dist/app.wasm
 check_artifact ui-minecraft/dist/app.wasm
 check_artifact ui-minecraft/public/dist/app.wasm
-check_artifact scrolls/spacedruids/1.0.0/private/dist/app.wasm
-check_artifact scrolls/spacedruids/1.0.0/public/dist/app.wasm
-cmp scrolls/spacedruids/1.0.0/private/dist/app.wasm scrolls/spacedruids/1.0.0/public/dist/app.wasm
+check_artifact scrolls/spacedruids/1.0.0/dist/app.wasm
 for scope in private public; do
   check_artifact "scrolls/spacedruids-multiplayer/1.0.0/$scope/dist/app.wasm"
 done

@@ -536,7 +536,7 @@ func TestRustStartScriptsDoNotOverrideUIManagedConvars(t *testing.T) {
 func usesGeneratedGameServerUI(path string) bool {
 	path = filepath.ToSlash(path)
 	return !strings.Contains(path, "/.sample/") &&
-		!strings.Contains(path, "/spacedruids") &&
+		!strings.Contains(path, "/spacedruids-multiplayer/") &&
 		!strings.Contains(path, "/gunter3/") &&
 		!strings.Contains(path, "/litellm/")
 }

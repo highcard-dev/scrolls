@@ -1,0 +1,49 @@
+name: Publish SpaceDruids App
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spacedruids-app-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: spacedruids-production
+    timeout-minutes: 30
+    env:
+      DRUID_CLI_VERSION: ${{ vars.DRUID_CLI_VERSION || 'v0.1.283' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build and verify WASM
+        working-directory: scrolls/spacedruids/1.0.0
+        run: |
+          cargo install --locked wasm-tools --version 1.262.0
+          sh private/game/build.sh
+          wasm-tools validate dist/app.wasm
+      - name: Download released CLI
+        uses: robinraju/release-downloader@v1.7
+        with:
+          repository: highcard-dev/druid-cli
+          tag: ${{ env.DRUID_CLI_VERSION }}
+          fileName: druid
+          out-file-path: .builds/spacedruids-cli
+          token: ${{ github.token }}
+      - name: Publish standalone App
+        env:
+          APP_ID: ${{ vars.SPACEDRUIDS_APP_ID }}
+          DRUID_API_TOKEN: ${{ secrets.DRUID_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${APP_ID:?Set the SPACEDRUIDS_APP_ID environment variable}"
+          : "${DRUID_API_TOKEN:?Set the DRUID_API_TOKEN environment secret}"
+          chmod +x .builds/spacedruids-cli/druid
+          .builds/spacedruids-cli/druid app "$APP_ID" publish --scroll scrolls/spacedruids/1.0.0/app.yaml
