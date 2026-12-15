@@ -13,6 +13,14 @@ Set the `DRUID_REGISTRY_CI_API_KEY` secret to a Druid API key scoped to the rele
 
 Set `SCROLL_WASM_RUNTIME_IMAGE` to a digest-pinned Druid runtime image for preview, release and Steam prebuild publication. The runner must be able to pull it. CI extracts /usr/bin/druid and checks its Scroll module version against go.mod before any pushes. The runtime binary supports registry login and category pushes.
 
+For the Scroll v0.0.3 routing cutover, use the digest from the monorepo
+`build-images` job for `druid-team/druid:runtime-<commit>`. Verify it comes
+from the deployed routing revision. Set the repository variable to
+`artifacts.druid.gg/druid-team/druid@sha256:<digest>` before running preview CI.
+The released standalone CLI cannot publish categories. Keep the module check
+enabled for previews and releases. Rebuild old bundles with `internal` and
+`publicRoutes` before installing them on the new runtime.
+
 Review volume contents before publishing. Omitted `chunks` includes the whole volume, including hidden files. Use `chunks: []` for an empty volume or list the files to include.
 
 Optional repository variables override the existing defaults:
