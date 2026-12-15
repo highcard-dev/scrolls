@@ -424,6 +424,7 @@ func stage(source, destination, bundle string) error {
 		return err
 	}
 
+	destination = filepath.Join(destination, "data", "data")
 	privateDir := filepath.Join(destination, "private")
 	if err := stageUIProject(uiSource, privateDir, bundle); err != nil {
 		return err
@@ -465,10 +466,10 @@ func declareUIBuild(commands map[string]*spec.CommandInstructionSet, scope, sour
 	}
 	commands[name] = &spec.CommandInstructionSet{Procedures: []*spec.Procedure{{
 		Image: image, WorkingDir: "/app/resources/deployment/" + scope,
-		Mounts:  []spec.Mount{{Path: "/app/resources/deployment", SubPath: "."}},
+		Mounts:  []spec.Mount{{Path: "/app/resources/deployment", Volume: "data"}},
 		Command: []string{"sh", "-ec", recipe},
 	}}}
-	return &spec.UIPackageDeclaration{BuildCommand: name, WASM: scope + "/dist/app.wasm"}
+	return &spec.UIPackageDeclaration{Volume: "data", BuildCommand: name, WASM: scope + "/dist/app.wasm"}
 }
 
 func stageUIProject(uiSource, destination, bundle string) error {
@@ -490,10 +491,14 @@ func stageUIProject(uiSource, destination, bundle string) error {
 }
 
 func ensureChunk(scroll *spec.Definition, name, path string) error {
-	if len(scroll.Chunks) == 0 {
+	volume, ok := scroll.Volumes["data"]
+	if !ok {
+		return errors.New("missing data volume")
+	}
+	if volume.Chunks == nil {
 		return nil
 	}
-	for _, chunk := range scroll.Chunks {
+	for _, chunk := range volume.Chunks {
 		if chunk == nil {
 			return fmt.Errorf("invalid chunk")
 		}
@@ -501,7 +506,8 @@ func ensureChunk(scroll *spec.Definition, name, path string) error {
 			return nil
 		}
 	}
-	scroll.Chunks = append(scroll.Chunks, &spec.Chunks{Name: name, Path: path})
+	volume.Chunks = append(volume.Chunks, &spec.Chunks{Name: name, Path: path})
+	scroll.Volumes["data"] = volume
 	return nil
 }
 

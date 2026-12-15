@@ -2,6 +2,9 @@ name: artifacts.druid.gg/druid-team/scroll-lgsm
 desc: sdtdserver
 version: 0.0.2
 app_version: sdtdserver
+volumes:
+  data:
+    size: 20Gi
 ports:
 - name: query
   protocol: udp
@@ -38,8 +41,7 @@ commands:
       expectedPorts:
       - name: main
         keepAliveTraffic: 6mb/30m
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       tty: true
       command:
@@ -52,8 +54,7 @@ commands:
     procedures:
     - ignore_failure: true
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf
@@ -61,8 +62,7 @@ commands:
       - ./sdtdserver
       - update
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./sdtdserver
@@ -71,8 +71,7 @@ commands:
     run: always
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./sdtdserver
@@ -80,15 +79,13 @@ commands:
   restart:
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Restarting server...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./sdtdserver
@@ -97,36 +94,31 @@ commands:
     run: once
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Installing LGSM...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - install-lgsm.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./linuxgsm.sh
       - sdtdserver
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - patch-lgsm-permissions.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf

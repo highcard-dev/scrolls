@@ -283,14 +283,7 @@ func formatBytes(bytes uint64) string {
 }
 
 func mountHostPath(root string, m model.Mount) string {
-	if m.SubPath == "." {
-		return root
-	}
-	subPath := strings.Trim(m.SubPath, "/")
-	if subPath == "" {
-		subPath = "data"
-	}
-	return filepath.Join(root, subPath)
+	return filepath.Join(root, "data", m.Volume, m.SubPath)
 }
 
 type dockerMountSet struct {

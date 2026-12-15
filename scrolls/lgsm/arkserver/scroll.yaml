@@ -2,48 +2,54 @@ name: artifacts.druid.gg/druid-team/scroll-lgsm
 desc: arkserver
 version: 0.0.2
 app_version: arkserver
-chunks:
-  - name: install-lgsm
-    path: install-lgsm.sh
-  - name: lgsm-launcher
-    path: arkserver
-  - name: linuxgsm
-    path: linuxgsm.sh
-  - name: lgsm
-    path: lgsm
-  - name: patch-lgsm-permissions
-    path: patch-lgsm-permissions.sh
-  - name: configure-runtime
-    path: configure-runtime.sh
-  - name: serverfiles
-    path: serverfiles
+volumes:
+  data:
+    size: 25Gi
     chunks:
-      - name: server-engine
-        path: Engine
-      - name: server-linux64
-        path: linux64
-      - name: server-steamapps
-        path: steamapps
-      - name: shootergame
-        path: ShooterGame
+      - name: game-data
+        path: data
         chunks:
-          - name: shootergame-binaries
-            path: Binaries
-          - name: shootergame-config
-            path: Config
-          - name: shootergame-saved
-            path: Saved
-          - name: content
-            path: Content
+          - name: install-lgsm
+            path: install-lgsm.sh
+          - name: lgsm-launcher
+            path: arkserver
+          - name: linuxgsm
+            path: linuxgsm.sh
+          - name: lgsm
+            path: lgsm
+          - name: patch-lgsm-permissions
+            path: patch-lgsm-permissions.sh
+          - name: configure-runtime
+            path: configure-runtime.sh
+          - name: serverfiles
+            path: serverfiles
             chunks:
-              - name: maps
-                path: Maps/*
-              - name: mods
-                path: Mods/*
-              - name: movies
-                path: Movies/*
-              - name: reflectioncaptures
-                path: ReflectionCaptures/*
+              - name: server-engine
+                path: Engine
+              - name: server-linux64
+                path: linux64
+              - name: server-steamapps
+                path: steamapps
+              - name: shootergame
+                path: ShooterGame
+                chunks:
+                  - name: shootergame-binaries
+                    path: Binaries
+                  - name: shootergame-config
+                    path: Config
+                  - name: shootergame-saved
+                    path: Saved
+                  - name: content
+                    path: Content
+                    chunks:
+                      - name: maps
+                        path: Maps/*
+                      - name: mods
+                        path: Mods/*
+                      - name: movies
+                        path: Movies/*
+                      - name: reflectioncaptures
+                        path: ReflectionCaptures/*
 
 ports:
 - name: main
@@ -81,8 +87,7 @@ commands:
       - name: main
         keepAliveTraffic: 6mb/30m
       - name: rcon
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       tty: true
       command:
@@ -95,8 +100,7 @@ commands:
     procedures:
     - ignore_failure: true
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf
@@ -108,15 +112,13 @@ commands:
       - name: main
       - name: query
       - name: rcon
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - configure-runtime.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./arkserver
@@ -125,8 +127,7 @@ commands:
     run: always
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./arkserver
@@ -134,8 +135,7 @@ commands:
   restart:
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
@@ -145,15 +145,13 @@ commands:
       - name: main
       - name: query
       - name: rcon
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - configure-runtime.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./arkserver
@@ -162,36 +160,31 @@ commands:
     run: once
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Installing LGSM...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - install-lgsm.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./linuxgsm.sh
       - arkserver
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - patch-lgsm-permissions.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf

@@ -55,3 +55,7 @@ The Scroll UI still needs published Druid UI packages exporting
 Local unpublished packages do not prove that a clean CI build will pass.
 Registry updates themselves do not depend on Core publication APIs or a Druid
 account.
+
+## Named volumes
+
+The catalog declares volumes in the source templates. The game server volume is named `data` to preserve its claim and layout. Its on-disk root is `data/data/`. The server mounts the `data` subdirectory of that volume at `/server`, alongside the private and public UI directories in the volume root. Keep the disk size in the template or family variables aligned with the published minimum. Run `make build-tree` and `bash scripts/validate_all_scrolls.sh` after template edits. Publishing does not convert unnamed layouts.

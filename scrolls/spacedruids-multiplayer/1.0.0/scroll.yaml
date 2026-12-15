@@ -6,6 +6,14 @@ ports:
 - name: http
   protocol: http
   port: 8080
+volumes:
+  data:
+    size: 1Gi
+    chunks:
+      - {name: server-source, path: "data/*.ts"}
+      - {name: high-scores, path: "data/highscores.sqlite*", skip_update: true}
+      - {name: private-ui, path: private}
+      - {name: public-ui, path: public}
 commands:
   start:
     run: persistent
@@ -15,8 +23,8 @@ commands:
       expectedPorts:
       - name: http
       mounts:
-      - path: /runtime
-        sub_path: .
+      - volume: data
+        path: /runtime
       working_dir: /runtime
       env:
         SCORES_DB: data/highscores.sqlite
@@ -26,21 +34,16 @@ commands:
     procedures:
     - image: rust:1-bookworm
       mounts:
-      - path: /runtime
-        sub_path: .
+      - volume: data
+        path: /runtime
       working_dir: /runtime/private/client
       command:
       - sh
       - -ec
       - rustup target add wasm32-unknown-unknown && (command -v wasm-tools >/dev/null || cargo install --locked wasm-tools --version 1.262.0) && sh ./build.sh
 serve: start
-chunks:
-- name: server-source
-  path: "*.ts"
-- name: high-scores
-  path: "highscores.sqlite*"
-  skip_update: true
 ui:
+  volume: data
   buildcommand: build_ui
   wasm: private/dist/app.wasm
   assets: [public/dist/app.wasm]

@@ -2,12 +2,12 @@ name: sample@1.23
 desc: Sample Game
 version: 0.0.1
 app_version: 0.0.1
+volumes: {data: {size: 10Gi}}
 commands:
   start:
     procedures:
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
@@ -22,8 +22,7 @@ commands:
   install:
     procedures:
     - image: alpine:3.20
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh

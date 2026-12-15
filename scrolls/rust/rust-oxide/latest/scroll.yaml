@@ -12,6 +12,7 @@ ports:
   protocol: tcp
 - name: rcon
   protocol: tcp
+volumes: {data: {size: 10Gi}}
 commands:
   start:
     needs:
@@ -35,8 +36,7 @@ commands:
         DRUID_COLDSTARTER_VAR_GAME_KEYWORDS: "mp0,cp0,ptrak,qp0,$r?,v2592,born0,gmrust,cs1337420"
       command: [/coldstart.wasm]
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
@@ -60,8 +60,7 @@ commands:
     run: once
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - steamcmd
@@ -73,8 +72,7 @@ commands:
       - '258550'
       - "+quit"
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - wget
@@ -82,8 +80,7 @@ commands:
       - oxide.zip
       - https://umod.org/games/rust/download/develop
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - unzip
@@ -92,8 +89,7 @@ commands:
       - "-d"
       - "/server"
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - rm

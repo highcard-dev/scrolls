@@ -2,30 +2,36 @@ name: artifacts.druid.gg/druid-team/scroll-lgsm
 desc: pzserver
 version: 0.0.2
 app_version: pzserver
-chunks:
-  - name: configure-pzserver
-    path: configure-pzserver.sh
-  - name: install-lgsm
-    path: install-lgsm.sh
-  - name: lgsm
-    path: lgsm
-  - name: linuxgsm
-    path: linuxgsm.sh
-  - name: log
-    path: log
-  - name: patch-lgsm-permissions
-    path: patch-lgsm-permissions.sh
-  - name: pzserver
-    path: pzserver
-  - name: serverfiles
-    path: serverfiles
+volumes:
+  data:
+    size: 3Gi
     chunks:
-      - name: media
-        path: media
-      - name: steamapps
-        path: steamapps
-      - name: zombie
-        path: zombie
+      - name: game-data
+        path: data
+        chunks:
+          - name: configure-pzserver
+            path: configure-pzserver.sh
+          - name: install-lgsm
+            path: install-lgsm.sh
+          - name: lgsm
+            path: lgsm
+          - name: linuxgsm
+            path: linuxgsm.sh
+          - name: log
+            path: log
+          - name: patch-lgsm-permissions
+            path: patch-lgsm-permissions.sh
+          - name: pzserver
+            path: pzserver
+          - name: serverfiles
+            path: serverfiles
+            chunks:
+              - name: media
+                path: media
+              - name: steamapps
+                path: steamapps
+              - name: zombie
+                path: zombie
 
 ports:
 - name: main
@@ -65,8 +71,7 @@ commands:
       - name: main2
         keepAliveTraffic: 6mb/30m
       - name: maintcp
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       tty: true
       command:
@@ -79,8 +84,7 @@ commands:
     procedures:
     - ignore_failure: true
       image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf
@@ -88,8 +92,7 @@ commands:
       - ./pzserver
       - update
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
@@ -99,8 +102,7 @@ commands:
     run: always
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./pzserver
@@ -108,15 +110,13 @@ commands:
   restart:
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Restarting server...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./pzserver
@@ -125,36 +125,31 @@ commands:
     run: once
     procedures:
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - echo
       - Installing LGSM...
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - install-lgsm.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - ./linuxgsm.sh
       - pzserver
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - sh
       - patch-lgsm-permissions.sh
     - image: artifacts.druid.gg/druid-team/druid:v0.1.256-steamcmd
-      mounts:
-      - path: "/server"
+      mounts: [{volume: data, sub_path: data, path: /server}]
       working_dir: "/server"
       command:
       - stdbuf
