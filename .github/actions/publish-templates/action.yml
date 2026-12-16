@@ -1,0 +1,31 @@
+name: Publish Druid templates
+description: Publish each project directory to artifacts.druid.gg
+inputs:
+  directory:
+    description: Folder containing the template directories
+    required: true
+  token:
+    description: Druid registry API key
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: oras-project/setup-oras@v1
+      with:
+        version: 1.3.0
+    - shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        printf '%s' "${TOKEN:?Set DRUID_REGISTRY_CI_API_KEY}" | oras login artifacts.druid.gg -u druid --password-stdin
+        for dir in "$DIRECTORY"/*/; do
+          name=$(basename "$dir")
+          repo="artifacts.druid.gg/druid-team/template-$name"
+          if ! oras resolve "$repo:$GITHUB_SHA" >/dev/null 2>&1; then
+            tar -czf "$name.tar.gz" -C "$dir" .
+            oras push "$repo:$GITHUB_SHA" --artifact-type application/vnd.druid.template.v1 \
+              "$name.tar.gz:application/vnd.druid.template.source.v1.tar+gzip"
+          fi
+          oras tag "$repo:$GITHUB_SHA" latest
+        done

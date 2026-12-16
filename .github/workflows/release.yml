@@ -12,3 +12,13 @@ jobs:
     secrets: inherit
     with:
       release: true
+  templates:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    concurrency: publish-server-templates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/publish-templates
+        with:
+          directory: templates
+          token: ${{ secrets.DRUID_REGISTRY_CI_API_KEY }}
