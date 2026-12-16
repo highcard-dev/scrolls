@@ -46,3 +46,8 @@ druid push category <repo> <category> [<scrollDir>]
 ## Source of truth for CLI behavior
 
 - Implementations live in **druid-cli** (for example `cmd/registry_push_category.go`, `internal/core/services/registry/oci.go`). If behavior is unclear, read that repo or search it (including via Sourcebot MCP if configured).
+
+The MCP starter is a server-only catalog entry. Run its smoke test in a
+temporary copy of data/app/app with Bun 1.3.8 so dependencies stay out of the
+packaged volume. Keep POST private unless the owner explicitly opens it.
+Never bypass scripts/install-publisher.sh when the Scroll version changes.

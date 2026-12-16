@@ -146,7 +146,7 @@ run() {
   fi
   local preserve_ui=0 stage_ui="$SCROLL_PUSH_UI" target_prefix="$registry_prefix"
   case "$source" in
-    */litellm/*) stage_ui=0 ;;
+    */litellm/*|*/mcp-starter/*) stage_ui=0 ;;
     */spacedruids/*|*/spacedruids-multiplayer/*)
       preserve_ui=1
       if [[ -n "$SCROLL_DEMO_REGISTRY_NAMESPACE" ]]; then
@@ -239,6 +239,7 @@ run() {
 
 push_release_categories() {
   run druid push category artifacts.druid.gg/druid-team/scroll-litellm litellm ./scrolls/litellm/.meta
+  run druid push category artifacts.druid.gg/druid-team/scroll-mcp-starter mcp-starter ./scrolls/mcp-starter/.meta
   run druid push category artifacts.druid.gg/druid-team/scroll-spacedruids-multiplayer spacedruids-multiplayer ./scrolls/spacedruids-multiplayer/1.0.0/.meta
   run druid push category artifacts.druid.gg/druid-team/scroll-spacedruids spacedruids ./scrolls/spacedruids/1.0.0/.meta
   run druid push category artifacts.druid.gg/druid-team/scroll-minecraft-spigot minecraft ./scrolls/minecraft/minecraft-spigot/.meta
@@ -263,6 +264,7 @@ push_release_categories() {
 
 push_release_artifacts() {
   run druid push artifacts.druid.gg/druid-team/scroll-litellm:1.0.0 ./scrolls/litellm/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 7Gi --min-ram 3072Mi --min-cpu 1 --category litellm
+  run druid push artifacts.druid.gg/druid-team/scroll-mcp-starter:1.0.0 ./scrolls/mcp-starter/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 1Gi --min-ram 512Mi --min-cpu 0.5 --category mcp-starter
   run druid push artifacts.druid.gg/druid-team/scroll-spacedruids-multiplayer:1.0.0 ./scrolls/spacedruids-multiplayer/1.0.0 -p http=8080/http -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 1Gi --min-ram 128Mi --min-cpu 0.1 --category spacedruids-multiplayer
   run druid push artifacts.druid.gg/druid-team/scroll-spacedruids:1.0.0 ./scrolls/spacedruids/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 1Gi --min-ram 128Mi --min-cpu 0.1 --category spacedruids
   run druid push artifacts.druid.gg/druid-team/scroll-minecraft-spigot:1.17 ./scrolls/minecraft/minecraft-spigot/1.17 -p main=25565 -p rcon=25575 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 3Gi --min-ram 512Mi --min-cpu 0.25 --smart --category minecraft
