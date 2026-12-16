@@ -3,6 +3,7 @@ desc: Private LiteLLM gateway and Admin UI with persistent PostgreSQL
 version: 1.0.0
 app_version: "1.113.1"
 serve: bootstrap
+ui: {volume: app, wasm: app/dashboard.wasm}
 volumes:
   app:
     size: 1Gi
@@ -54,7 +55,7 @@ commands:
         command: [install, -d, "-m", "0700", "-o", "65532", "-g", "65532", /state/chatgpt]
         mounts:
           - {volume: chatgpt, path: /state}
-      - id: litellm-dashboard
+      - id: dashboard-action
         image: ghcr.io/berriai/litellm@sha256:e66ca4822ce39747f4e27137370bc426d49432d5f0097ea23dfc4aafa4980aab
         command: [sh, /scroll/gateway.sh]
         env:

@@ -22,7 +22,7 @@ fn get(name: &str) -> Value {
 
 async fn call(operation: &str, mut input: Value) -> Result<Value, String> {
     input["operation"] = json!(operation);
-    let response = host::call("litellm_action".into(), input.to_string()).await?;
+    let response = host::call("scroll_action".into(), input.to_string()).await?;
     let result: Value = serde_json::from_str(&response).map_err(|error| error.to_string())?;
     if let Some(error) = result.get("error").and_then(Value::as_str) {
         return Err(error.to_owned());
@@ -71,9 +71,6 @@ impl exports::druid::openui::client::Guest for Dashboard {
                 set("$apiKey", &json!(""));
             }
             "ApiKey" => set("$apiKey", &params["value"]),
-            "OpenVerification" => {
-                let _ = host::call("litellm_open_authorization".into(), "{}".into()).await;
-            }
             "Refresh" => run("status", json!({})).await,
             "Connect" => run("connect", json!({})).await,
             "Confirm" => run("confirm", json!({})).await,

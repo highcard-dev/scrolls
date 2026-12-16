@@ -95,7 +95,8 @@ jobs:
           SCROLL_REGISTRY_RUNTIME_NAMESPACE: ${{ vars.SCROLL_REGISTRY_RUNTIME_NAMESPACE || vars.SCROLL_REGISTRY_NAMESPACE || 'druid-team' }}
           SCROLL_REGISTRY_USER: druid
           SCROLL_REGISTRY_PASSWORD: ${{ secrets.DRUID_REGISTRY_CI_API_KEY }}
-          SCROLL_PUSH_CATEGORIES: ${{ inputs.release && '1' || '0' }}
+          SCROLL_PUSH_SOURCE_FILTER: ${{ vars.SCROLL_PUSH_SOURCE_FILTER }}
+          SCROLL_PUSH_CATEGORIES: ${{ inputs.release && !vars.SCROLL_PUSH_SOURCE_FILTER && '1' || '0' }}
           DRUID_SCROLL_RUNTIME_IMAGE: ${{ vars.DRUID_SCROLL_RUNTIME_IMAGE }}
           DRUID_SCROLL_STEAMCMD_IMAGE: ${{ vars.DRUID_SCROLL_STEAMCMD_IMAGE }}
           SCROLL_COLDSTARTER_STAGE: ${{ inputs.release && (vars.SCROLL_COLDSTARTER_STAGE || 'off') || (vars.SCROLL_WASM_RUNTIME_IMAGE != '' && 'all' || 'off') }}
@@ -112,7 +113,7 @@ jobs:
           printf '%s' "$SCROLL_REGISTRY_PASSWORD" | docker login "$SCROLL_REGISTRY_HOST" --username "$SCROLL_REGISTRY_USER" --password-stdin
           publisher_dir="$(bash scripts/install-publisher.sh)"
           export DRUID_BIN="$publisher_dir/druid"
-          if [[ "$SCROLL_COLDSTARTER_STAGE" != "off" ]]; then
+          if [[ "$SCROLL_COLDSTARTER_STAGE" != "off" && -z "$SCROLL_PUSH_SOURCE_FILTER" ]]; then
             bash coldstarter/publish.sh "$SCROLL_REGISTRY_HOST/$SCROLL_REGISTRY_NAMESPACE" "$GITHUB_SHA" "$SCROLL_COLDSTARTER_REFERENCES"
           fi
           bash ./scripts/push.sh
