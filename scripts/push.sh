@@ -146,15 +146,17 @@ run() {
   fi
   local preserve_ui=0 stage_ui="$SCROLL_PUSH_UI" target_prefix="$registry_prefix"
   case "$source" in
-    */litellm/*|*/mcp-starter/*) stage_ui=0 ;;
+    */mcp-starter/*) stage_ui=0 ;;
     */spacedruids/*|*/spacedruids-multiplayer/*)
-      preserve_ui=1
       if [[ -n "$SCROLL_DEMO_REGISTRY_NAMESPACE" ]]; then
         target_prefix="$registry_host/$SCROLL_DEMO_REGISTRY_NAMESPACE"
       fi
       ;;
   esac
 
+  if [[ -f "$source/scroll.yaml" ]] && grep -q '^ui:' "$source/scroll.yaml"; then
+    preserve_ui=1
+  fi
   local coldstarter_placeholder="" coldstarter_reference=""
   if [[ "${command[2]:-}" != "category" && -f "$source/scroll.yaml" ]]; then
     coldstarter_placeholder=$(sed -nE 's|^ +image: (artifacts\.druid\.gg/druid-team/coldstarter-[a-z0-9]+:scroll-build)$|\1|p' "$source/scroll.yaml")

@@ -19,7 +19,6 @@ root = Stack([
       TextContent("Enter this code on the OpenAI sign-in page."),
       Heading($code),
       Row([
-        Button("Open OpenAI sign-in", {type: "OpenVerification", params: {}}, $busy),
         SecondaryButton("I entered the code", {type: "Confirm", params: {}}, $busy),
         SecondaryButton("Cancel", {type: "Cancel", params: {}}, $busy)
       ], "sm"),
