@@ -1,11 +1,17 @@
 # LiteLLM Scroll
 
-Summon the LiteLLM Scroll from the Druid catalog. The namespace operator supplies deployment inputs in the deployment input Secret. For a UUID deployment, compute the Kubernetes Secret name using the runtime naming rule below. Set `LITELLM_MASTER_KEY` and `LITELLM_SALT_KEY` to separately generated values using `printf 'sk-%s\n' "$(openssl rand -hex 32)"`. Set `POSTGRES_PASSWORD` using `openssl rand -hex 32`. Keep the salt and database password stable across restarts. Restart the deployment after the Secret is in place if its first start was attempted without it.
+Summon LiteLLM and configure models through its private dashboard. First start generates
+the PostgreSQL password, salt, admin key and a dedicated inference key in the
+credentials volume. Preserve that volume with the database. To reuse an existing
+database, supply its original POSTGRES_PASSWORD, LITELLM_SALT_KEY and
+LITELLM_MASTER_KEY before the first start with that volume.
 
-```bash
-inputs="druid-$deployment_id-data-secrets"
-secret="${inputs:0:40}-$(printf '%s' "$inputs" | sha1sum | cut -c1-10)"
-```
+In Settings → AI gateways choose this deployment's private `litellm-api` port
+and keep `/v1`. Druid authenticates the owner. The adapter exposes model discovery,
+Chat Completions and Responses through the deployment's scoped virtual key.
+Provider credentials and model selection stay with the deployment. There is no
+platform billing callback. Install the Operator release with the protected
+`litellm-api` network policy before publishing this Scroll.
 
 The gateway and database use private ports. With access to the workload namespace, forward the gateway StatefulSet locally.
 
@@ -13,7 +19,7 @@ The gateway and database use private ports. With access to the workload namespac
 kubectl -n "$namespace" port-forward "statefulset/$gateway_statefulset" 4000:4000
 ```
 
-Find the StatefulSet using the labels `druid.gg/scroll-id=druid-$deployment_id-data` and `druid.gg/command=gateway`. Open `http://localhost:4000/ui` and sign in as `admin` with the master key. Model and virtual-key configuration is stored in the dedicated PostgreSQL volume.
+Find the StatefulSet using the labels `druid.gg/scroll-id=druid-$deployment_id-data` and `druid.gg/command=gateway`. Open `http://localhost:4000/ui` and sign in as `admin` with the master key from the private credentials volume. Model and virtual-key configuration is stored in the dedicated PostgreSQL volume.
 
 A fresh deployment has an empty model catalog. Configure providers and models in the Admin UI when ready to use the gateway.
 

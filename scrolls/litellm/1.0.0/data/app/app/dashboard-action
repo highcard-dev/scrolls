@@ -87,7 +87,7 @@ def confirm():
 def gateway(method, path, body=None):
     response = httpx.request(
         method, "http://127.0.0.1:4000" + path, json=body,
-        headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]},
+        headers={"Authorization": "Bearer " + Path("/credentials/LITELLM_MASTER_KEY").read_text().strip()},
         timeout=8,
     )
     response.raise_for_status()
