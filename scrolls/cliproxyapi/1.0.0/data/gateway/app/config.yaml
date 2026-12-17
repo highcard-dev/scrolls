@@ -1,0 +1,17 @@
+config-version: 8
+server:
+  port: 8317
+  commercial-mode: true
+  kv-store:
+    disabled: true
+management:
+  disable-control-panel: true
+  allow-remote: false
+access:
+  api-keys: []
+oauth:
+  auth-dir: /data/auth
+observability:
+  logs:
+    request-log: false
+    logging-to-file: false

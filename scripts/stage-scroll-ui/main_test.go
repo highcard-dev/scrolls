@@ -538,7 +538,7 @@ func usesGeneratedGameServerUI(path string) bool {
 	return !strings.Contains(path, "/.sample/") &&
 		!strings.Contains(path, "/spacedruids") &&
 		!strings.Contains(path, "/gunter3/") &&
-		!strings.Contains(path, "/litellm/") && !strings.Contains(path, "/mcp-starter/")
+		!strings.Contains(path, "/cliproxyapi/") && !strings.Contains(path, "/mcp-starter/")
 }
 
 func TestCatalogCoversEveryCheckedInGameServerScroll(t *testing.T) {

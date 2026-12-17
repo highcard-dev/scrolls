@@ -150,7 +150,7 @@ assert_equals 1 "$(peak_concurrency)" "a single worker must use the same queue"
 reset_state
 result=0
 DRUID_BIN="$fake_druid" FAKE_DRUID_STATE_DIR="$tmp_dir/state" \
-  FAKE_DRUID_FAIL_REF=artifacts.druid.gg/druid-team/scroll-litellm \
+  FAKE_DRUID_FAIL_REF=artifacts.druid.gg/druid-team/scroll-cliproxyapi \
   bash "$push_script" >"$tmp_dir/category-failed.out" 2>&1 || result=$?
 assert_equals 23 "$result" "a failed category must preserve the publisher status"
 assert_equals "$expected_categories" "$(grep -c '^end category ' "$tmp_dir/state/events.log")" \
@@ -240,7 +240,8 @@ SCROLL_PUSH_ARTIFACTS=1 \
   bash "$push_script" >"$tmp_dir/ui-selection.out"
 grep -q '/ui-minecraft/dist/app.wasm' "$tmp_dir/state/staging.log" || fail "Minecraft Rust UI was not selected"
 grep -q '/ui/dist/app.wasm' "$tmp_dir/state/staging.log" || fail "non-Minecraft UI selection changed"
-for game in litellm spacedruids spacedruids-multiplayer; do
+if grep -q "/cliproxyapi/" "$tmp_dir/state/staging.log"; then fail "CLIProxyAPI must ship without a game editor"; fi
+for game in spacedruids spacedruids-multiplayer; do
   grep -q "/$game/1.0.0|--preserve-ui" "$tmp_dir/state/staging.log" || fail "$game must preserve its authored UI"
 done
 
