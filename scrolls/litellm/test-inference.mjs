@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-test('forward verified requests with the scoped key and strip browser credentials', async (t) => {
+test('only owner inference reaches LiteLLM with the scoped key', async (t) => {
   const dir = mkdtempSync(tmpdir() + '/sidebar-');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const read = (name) => readFileSync(new URL('./1.0.0/data/app/app/' + name, import.meta.url), 'utf8');
@@ -94,7 +94,10 @@ test('forward verified requests with the scoped key and strip browser credential
     });
   for (let i = 0; i < 100 && !existsSync(socket) && child.exitCode === null; i++) await sleep(50);
   assert.equal(await call('/v1/models', 'GET', false), 403);
-  assert.equal(await call('/v1/models?override=1'), 200);
+  assert.equal(await call('/key/generate', 'POST'), 404);
+  assert.equal(await call('/v1/models?override=1'), 404);
+  assert.equal(await call('/v1/models', 'POST'), 404);
+  assert.equal(await call('/v1/models'), 200);
   assert.equal(await call('/v1/chat/completions', 'POST'), 200);
   assert.equal(await call('/v1/responses', 'POST'), 200);
   assert.deepEqual(requests.slice(-3), [

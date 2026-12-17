@@ -8,13 +8,11 @@ LITELLM_MASTER_KEY before the first start with that volume.
 
 In Settings → AI gateways choose this deployment's private `litellm-api` port
 and keep `/v1`. Druid authenticates the owner. The stock LiteLLM proxy runs on the internal
-gateway port. The `privateRoutes` rules in `scroll.yaml` restrict the owner to
-model discovery, Chat Completions and Responses at the Druid HTTP gateway.
-nginx strips browser credentials and query parameters, supplies a scoped
-virtual key and streams replies.
+gateway port. nginx forwards only model discovery, Chat Completions and Responses
+with a scoped virtual key. It discards browser credentials and streams replies.
 Provider credentials and model selection stay with the deployment. There is no
-platform billing callback. Upgrade the CRD, operator, runtime and catalog publisher to support
-`privateRoutes` before publishing this Scroll.
+platform billing callback. Install the Operator release with the protected
+`litellm-api` network policy before publishing this Scroll.
 
 The gateway and database use private ports. With access to the workload namespace, forward the gateway StatefulSet locally.
 
