@@ -19,7 +19,3 @@ scrolls/spacedruids-multiplayer/*/data/data/private/dist/
 scrolls/spacedruids-multiplayer/*/data/data/public/dist/
 scrolls/spacedruids-multiplayer/*/data/data/data/.scores-test-*/
 scrolls/spacedruids-multiplayer/*/data/data/data/highscores.sqlite*
-
-# LiteLLM private dashboard build outputs
-/scrolls/litellm/ui/target/
-/scrolls/litellm/*/data/app/app/dashboard.wasm
