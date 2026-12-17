@@ -1,0 +1,37 @@
+name: artifacts.druid.gg/druid-team/scroll-cliproxyapi
+desc: Owner-only OpenAI-compatible gateway with optional Codex device login
+version: 1.0.0
+app_version: "8.1.29"
+serve: gateway
+volumes:
+  gateway:
+    size: 1Gi
+    chunks:
+      - {name: app, path: app}
+ports:
+  - {name: ai-gateway, port: 8317, protocol: http}
+  - {name: ssh, port: 2222, protocol: tcp, internal: true}
+  - {name: vscode, port: 3333, protocol: http, internal: true}
+  - {name: webdav, port: 8084, protocol: http, internal: true}
+secrets:
+  - name: PROVIDER_KEYS
+    default: "{}"
+    description: "Optional CLIProxyAPI v8 api-keys mapping as JSON or YAML. Leave empty for ChatGPT device login."
+commands:
+  gateway:
+    run: persistent
+    procedures:
+      - image: eceasy/cli-proxy-api@sha256:7cda7d890f8b72c0502779ebb51579940075baeec4de7aeae5d4458a6c6d2402
+        command: [sh, /data/app/start.sh]
+        mounts:
+          - {volume: gateway, path: /data}
+        expectedPorts:
+          - {name: ai-gateway}
+        readiness: {kind: http, port: ai-gateway, path: /healthz}
+  connect-chatgpt:
+    run: always
+    procedures:
+      - image: eceasy/cli-proxy-api@sha256:7cda7d890f8b72c0502779ebb51579940075baeec4de7aeae5d4458a6c6d2402
+        command: [/CLIProxyAPI/CLIProxyAPI, --config, /data/app/config.yaml, --codex-device-login, --no-browser, --local-model]
+        mounts:
+          - {volume: gateway, path: /data}
