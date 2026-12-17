@@ -74,6 +74,16 @@ commands:
           - {volume: chatgpt, path: /state}
           - {volume: credentials, path: /credentials, read_only: true}
         expectedPorts:
-          - {name: litellm-api}
           - {name: gateway}
-        readiness: {kind: http, port: litellm-api, path: /ready}
+        readiness: {kind: http, port: gateway, path: /health/readiness}
+  sidebar:
+    run: persistent
+    procedures:
+      - image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+        command: [sh, /scroll/sidebar.sh]
+        mounts:
+          - {volume: app, path: /scroll, sub_path: app, read_only: true}
+          - {volume: credentials, path: /credentials, read_only: true}
+        expectedPorts:
+          - {name: litellm-api}
+        readiness: {kind: tcp, port: litellm-api}

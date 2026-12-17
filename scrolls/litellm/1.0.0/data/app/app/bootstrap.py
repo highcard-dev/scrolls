@@ -35,3 +35,4 @@ while True:
         time.sleep(2)
 
 start("gateway")
+start("sidebar")
