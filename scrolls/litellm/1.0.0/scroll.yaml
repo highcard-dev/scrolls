@@ -16,7 +16,13 @@ volumes:
   chatgpt:
     size: 1Gi
 ports:
-  - {name: litellm-api, port: 4001, protocol: http}
+  - name: litellm-api
+    port: 4001
+    protocol: http
+    privateRoutes:
+      - {method: GET, path: {type: Exact, value: /v1/models}}
+      - {method: POST, path: {type: Exact, value: /v1/chat/completions}}
+      - {method: POST, path: {type: Exact, value: /v1/responses}}
   - {name: gateway, port: 4000, protocol: http, internal: true}
   - {name: postgres, port: 5432, protocol: tcp, internal: true}
   # Override the runtime defaults so this appliance has no public developer routes.
