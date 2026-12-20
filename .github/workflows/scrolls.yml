@@ -66,6 +66,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.8"
+      - name: Test asset library and MCP
+        run: |
+          cp -R scrolls/asset-library/1.0.0/data/app/app "$RUNNER_TEMP/asset-library"
+          cd "$RUNNER_TEMP/asset-library"
+          bun install --ignore-scripts --frozen-lockfile
+          bun test
       - name: Build and test SpaceDruids Multiplayer
         working-directory: scrolls/spacedruids-multiplayer/1.0.0/data/data
         run: |
