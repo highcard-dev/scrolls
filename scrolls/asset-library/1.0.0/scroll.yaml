@@ -1,0 +1,22 @@
+name: artifacts.druid.gg/druid-team/scroll-asset-library
+desc: Search CC0 game assets with a private browser and MCP
+version: 1.0.0
+app_version: "1.0.0"
+serve: start
+volumes:
+  app:
+    size: 512Mi
+    chunks:
+      - {name: app, path: app}
+ports:
+  - {name: library, port: 8000, protocol: http}
+  - {name: tools, port: 8001, protocol: mcp}
+commands:
+  start:
+    run: persistent
+    procedures:
+      - image: oven/bun:1.3.8
+        command: [sh, -ec, "cd /app && bun install --production --ignore-scripts --frozen-lockfile && exec bun server.mjs"]
+        mounts:
+          - {volume: app, path: /app, sub_path: app}
+        expectedPorts: [{name: library}, {name: tools}]

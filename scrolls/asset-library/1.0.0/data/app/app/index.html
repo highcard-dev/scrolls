@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Asset Library · Druid</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <div class="wrap row">
+      <svg viewBox="0 0 32 32" width="32" fill="#acf897" aria-hidden="true">
+        <path d="M16 0 31 8 16 16 1 8ZM1 11l14 7v14L1 24zm30 0-14 7v14l14-8z" />
+      </svg>
+      <strong>Druid</strong><span> / </span>Asset Library <button id="connect">MCP tools</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Game assets</h1>
+    <p>
+      Explore curated art and audio for your next game. All packs are
+      <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer"
+        >CC0</a
+      >.
+    </p>
+    <form class="row" role="search">
+      <input
+        type="search"
+        aria-label="Search assets"
+        placeholder="Search space, characters, pixel…"
+        maxlength="120"
+      />
+      <select id="source" aria-label="Source">
+        <option value="">All sources</option>
+      </select>
+      <button type="reset">Reset</button>
+    </form>
+    <nav aria-label="Asset type"></nav>
+    <div class="between"><b id="count" aria-live="polite">Loading…</b><span id="range"></span></div>
+    <section></section>
+    <footer class="row"><button id="prev">← Previous</button><button id="next">Next →</button></footer>
+  </main>
+  <dialog>
+    <form method="dialog"><button aria-label="Close">✕</button></form>
+    <article></article>
+  </dialog>
+  <script type="module" src="browser.mjs"></script>
+</html>

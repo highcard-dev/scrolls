@@ -146,7 +146,7 @@ run() {
   fi
   local preserve_ui=0 stage_ui="$SCROLL_PUSH_UI" target_prefix="$registry_prefix"
   case "$source" in
-    */mcp-starter/*|*/cliproxyapi/*|*/hermes/*) stage_ui=0 ;;
+    */asset-library/*|*/mcp-starter/*|*/cliproxyapi/*|*/hermes/*) stage_ui=0 ;;
     */spacedruids/*|*/spacedruids-multiplayer/*)
       if [[ -n "$SCROLL_DEMO_REGISTRY_NAMESPACE" ]]; then
         target_prefix="$registry_host/$SCROLL_DEMO_REGISTRY_NAMESPACE"
@@ -240,6 +240,7 @@ run() {
 }
 
 push_release_categories() {
+  run druid push category artifacts.druid.gg/druid-team/scroll-asset-library asset-library ./scrolls/asset-library/.meta
   run druid push category artifacts.druid.gg/druid-team/scroll-mcp-starter mcp-starter ./scrolls/mcp-starter/.meta
   run druid push category artifacts.druid.gg/druid-team/scroll-cliproxyapi cliproxyapi ./scrolls/cliproxyapi/.meta
   run druid push category artifacts.druid.gg/druid-team/scroll-hermes hermes ./scrolls/hermes/.meta
@@ -266,6 +267,7 @@ push_release_categories() {
 }
 
 push_release_artifacts() {
+  run druid push artifacts.druid.gg/druid-team/scroll-asset-library:1.0.0 ./scrolls/asset-library/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 1Gi --min-ram 512Mi --min-cpu 0.5 --category asset-library
   run druid push artifacts.druid.gg/druid-team/scroll-mcp-starter:1.0.0 ./scrolls/mcp-starter/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 1Gi --min-ram 512Mi --min-cpu 0.5 --category mcp-starter
   run druid push artifacts.druid.gg/druid-team/scroll-cliproxyapi:1.0.0 ./scrolls/cliproxyapi/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 1Gi --min-ram 512Mi --min-cpu 0.5 --category cliproxyapi
   run druid push artifacts.druid.gg/druid-team/scroll-hermes:1.0.0 ./scrolls/hermes/1.0.0 -i artifacts.druid.gg/druid-team/druid:v0.1.257 --min-disk 5Gi --min-ram 2Gi --min-cpu 0.5 --category hermes
