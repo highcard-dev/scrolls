@@ -100,5 +100,11 @@
   "26.3": {
     "run": "restart",
     "jdkVersion": "25"
+  },
+  "26.4": {
+    "jdkVersion": "25"
+  },
+  "26.4.1": {
+    "jdkVersion": "25"
   }
 }
