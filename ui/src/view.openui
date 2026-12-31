@@ -13,7 +13,7 @@ root = Stack([
       ]),
       Row([
         Badge($editor.schema.format),
-        Button($editor.saving ? $editor.copy.saving : $editor.copy.save, {type: "Save", params: {}}, !$editor.canSave)
+        Button($editor.saving ? $editor.copy.saving : $editor.copy.save, {type: "Save", params: {}}, {disabled: !$editor.canSave})
       ])
     ]),
     StatusMessage($editor.status),
@@ -22,7 +22,7 @@ root = Stack([
       Separator(),
       $editor.mode == "raw" ? Field($editor.copy.rawLabel, "", [
         Textarea($editor.source, {type: "SetRaw", params: {}}, $editor.saving)
-      ]) : Stack(@Each($editor.sections, "section", Card(section.label, [
+      ]) : Stack(@Each($editor.sections, "section", Card([
         Grid(@Each(section.fields, "field", Field(field.label, field.description, [
           field.type == "secret" ?
             PasswordInput(field.value, {type: "SetField", params: {key: field.key}}, $editor.saving) :
@@ -38,8 +38,8 @@ root = Stack([
             field.restartRequired ? Badge($editor.copy.restartRequired) : null
           ])
         ], field.errors, $editor.saving)))
-      ], section.description))),
+      ], {title: section.label, description: section.description}))),
       StatusMessage($editor.validation, "error")
     ])
-  ], "md")
+  ], {padding: "md"})
 ])
