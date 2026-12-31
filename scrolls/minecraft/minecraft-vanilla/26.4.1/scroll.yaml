@@ -23,7 +23,8 @@ commands:
         keepAliveTraffic: 1mb/5m
       - name: rcon
       mounts:
-      - path: "/runtime"
+      - volume: data
+        path: "/runtime"
         sub_path: "."
       working_dir: "/runtime"
       env:
