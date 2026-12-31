@@ -1,26 +1,29 @@
 $access = "services"
 $section = "dashboard"
+$metrics = {cpu:[], memory:[], cpuLimit:null, memoryLimit:null, cpuLabel:"", memoryLabel:"", empty:""}
+$connections = {items:[],empty:""}
+addresses = Stack([Resource("endpoints"), StatusMessage($connections.empty), Stack(@Each($connections.items,"addr", Box([Row([Badge(addr.open ? "●" : "○"), TextContent(addr.name)]), CopyText(addr.url ? addr.url : addr.ip), addr.url ? Link(addr.url,addr.url) : null, addr.description ? TextContent(addr.description) : null], {display:"flex",direction:"column",gap:"xs",padding:"sm",surface:"muted",radius:"sm"})))])
 root = Grid([
-  GridItem([Card(null, [
-    PanelTabs([{value: "services", label: "Endpoints"}, {value: "developer-tools", label: "Developer tools"}], $access, {type: "SetAccessTab", params: {}}, "Deployment access", [
-      $access == "services" ? DeploymentEndpoints() : DeveloperTools()
+  GridItem([Sticky([Card([Box([
+    Tabs([{value: "services", label: "Endpoints"}, {value: "developer-tools", label: "Developer tools"}], $access, {type: "SetAccessTab", params: {}}, "Deployment access", [
+      $access == "services" ? addresses : Stack([HostControl("editor"),HostControl("ssh"),HostControl("preview")])
     ])
-  ], null, "none")], 3),
-  GridItem([SectionTabs([{value: "dashboard", label: "Dashboard", icon: "dashboard"}, {value: "configuration", label: "Configuration", icon: "settings"}, {value: "backups", label: "Backups", icon: "archive"}], $section, {type: "SetSectionTab", params: {}}, "Deployment sections", false, [
+  ], {padding:"md"})], {padding:"none"})])], {span:{base:1,lg:4,xl:3}}),
+  GridItem([Tabs([{value: "dashboard", label: "Dashboard", icon: "dashboard"}, {value: "configuration", label: "Configuration", icon: "settings"}, {value: "backups", label: "Backups", icon: "archive"}], $section, {type: "SetSectionTab", params: {}}, "Deployment sections", [
     $section == "dashboard" ? overview :
-    $section == "configuration" ? Card("Configuration", [configuration]) :
-    Card("Backups", [DeploymentBackups()])
-  ], null, null, [
+    $section == "configuration" ? Card([configuration], {title: "Configuration"}) :
+    Card([Stack([HostControl("create-backup"),HostControl("backups")])], {title: "Backups"})
+  ], {variant: "line", links: [
     {label: "Documentation", href: "https://docs.druid.gg", icon: "book"},
     {label: "Get Support on Discord", href: "https://discord.gg/UUXpmx24ua", icon: "message"}
-  ])], 9)
-], null, null, 12)
+  ]})], {span:{base:1,lg:8,xl:9}})
+], {columns:{base:1,lg:12},gap:"lg",align:"stretch"})
 overview = Stack([
-    DeploymentState([Card("Task Graph", [DeploymentTaskGraph()], "Inspect running tasks, dependencies, and console output.")]),
-    StatisticsToolbar(),
+    HostControl("availability", [Card([HostControl("tasks")], {title: "Task Graph", description: "Inspect running tasks, dependencies, and console output."})]),
+    HostControl("metrics"),
     Grid([
-      Card("CPU usage", [DeploymentResourceChart("cpu")]),
-      Card("Memory usage", [DeploymentResourceChart("memory")])
+      Card([Chart("CPU usage", $metrics.cpu, {unit:"percent",limit:$metrics.cpuLimit,limitLabel:$metrics.cpuLabel,empty:$metrics.empty})], {title: "CPU usage"}),
+      Card([Chart("Memory usage", $metrics.memory, {unit:"bytes",limit:$metrics.memoryLimit,limitLabel:$metrics.memoryLabel,empty:$metrics.empty})], {title: "Memory usage"})
     ])
 ])
 $editor = null
@@ -38,7 +41,7 @@ configuration = Stack([
       ]),
       Row([
         Badge($editor.schema.format),
-        Button($editor.saving ? $editor.copy.saving : $editor.copy.save, {type: "Save", params: {}}, !$editor.canSave)
+        Button($editor.saving ? $editor.copy.saving : $editor.copy.save, {type: "Save", params: {}}, {disabled: !$editor.canSave})
       ])
     ]),
     StatusMessage($editor.status),
@@ -47,7 +50,7 @@ configuration = Stack([
       Separator(),
       $editor.mode == "raw" ? Field($editor.copy.rawLabel, "", [
         Textarea($editor.source, {type: "SetRaw", params: {}}, $editor.saving)
-      ]) : Stack(@Each($editor.sections, "section", Card(section.label, [
+      ]) : Stack(@Each($editor.sections, "section", Card([
         Grid(@Each(section.fields, "field", Field(field.label, field.description, [
           field.type == "secret" ?
             PasswordInput(field.value, {type: "SetField", params: {key: field.key}}, $editor.saving) :
@@ -63,8 +66,8 @@ configuration = Stack([
             field.restartRequired ? Badge($editor.copy.restartRequired) : null
           ])
         ], field.errors, $editor.saving)))
-      ], section.description))),
+      ], {title: section.label, description: section.description}))),
       StatusMessage($editor.validation, "error")
     ])
-  ], "md")
+  ], {padding: "md"})
 ])
