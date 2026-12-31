@@ -1,0 +1,8 @@
+{
+  "name": "druid-asset-library",
+  "private": true,
+  "type": "module",
+  "scripts": {"start": "bun server.mjs", "test": "bun test smoke.test.mjs"},
+  "dependencies": {"@modelcontextprotocol/server": "2.5.0", "zod": "4.6.7"},
+  "devDependencies": {"@modelcontextprotocol/client": "2.5.0"}
+}

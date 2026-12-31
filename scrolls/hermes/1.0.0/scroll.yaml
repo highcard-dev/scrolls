@@ -1,0 +1,35 @@
+name: artifacts.druid.gg/druid-team/scroll-hermes
+desc: Private Hermes Agent workspace with Druid inference
+version: 1.0.0
+app_version: "1.0.7"
+serve: hermes
+volumes:
+  home:
+    size: 5Gi
+    chunks:
+      - {name: bridge, path: bridge}
+ports:
+  - {name: hermes, port: 8788, protocol: http}
+commands:
+  hermes:
+    run: persistent
+    identity:
+      permissions: [ai:inference]
+    procedures:
+      - image: nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            export HOME=/opt/data/state HERMES_HOME=/opt/data/state HERMES_WRITE_SAFE_ROOT=/opt/data/state TZ=UTC
+            test ! -L "$HOME"
+            if [ "$(id -u)" = 0 ]; then
+              chown hermes:hermes /opt/data
+              install -d -m 0700 -o hermes -g hermes "$HOME"
+              exec setpriv --reuid=hermes --regid=hermes --clear-groups --no-new-privs /opt/hermes/.venv/bin/python -B /opt/data/bridge/druid.py
+            fi
+            exec /opt/hermes/.venv/bin/python -B /opt/data/bridge/druid.py
+        mounts:
+          - {volume: home, path: /opt/data}
+        expectedPorts: [{name: hermes}]
+        readiness: {kind: http, port: hermes, path: /healthz}
